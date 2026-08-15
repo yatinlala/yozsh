@@ -2847,6 +2847,13 @@ AC_SUBST(LINKMODS)dnl
 AC_SUBST(MOD_EXPORT)dnl
 AC_SUBST(MOD_IMPORT_VARIABLE)dnl
 AC_SUBST(MOD_IMPORT_FUNCTION)dnl
+AC_ARG_ENABLE(yo, AS_HELP_STRING([--disable-yo], [build without the yozsh assistant]), [], [enable_yo=yes])
+AS_IF([test "x$enable_yo" = xyes], [
+  AC_CHECK_HEADERS([pty.h], [], [AC_MSG_ERROR([yo requires openpty development headers (or --disable-yo)])])
+  AC_SEARCH_LIBS([openpty], [util], [], [AC_MSG_ERROR([openpty required for yo])])
+  AC_DEFINE([ENABLE_YO], [1], [Build the native yo assistant])
+  EXTRAZSHOBJS="$EXTRAZSHOBJS yo_pty.o"
+])
 AC_SUBST(EXTRAZSHOBJS)dnl
 
 # Generate config.modules.  We look for *.mdd files in first and second

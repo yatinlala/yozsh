@@ -33,6 +33,9 @@
 #include "zshxmods.h"
 
 #include "init.pro"
+#ifdef ENABLE_YO
+# include "../Yo/yo.h"
+#endif
 
 #include "version.h"
 
@@ -1762,6 +1765,11 @@ zsh_main(UNUSED(int argc), char **argv)
      * SHINSTDIN and SINGLECOMMAND */ 
     parseargs(zsh_name, argv, &runscript, &cmd, &needkeymap);
 
+#ifdef ENABLE_YO
+    if (interact && isset(USEZLE) && EMULATION(EMULATE_ZSH) &&
+        !isset(PRIVILEGED) && !cmd && !runscript)
+        yo_pty_init();
+#endif
     SHTTY = -1;
     init_io(cmd);
     setupvals(cmd, runscript, zsh_name);
