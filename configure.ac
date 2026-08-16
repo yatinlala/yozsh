@@ -2849,10 +2849,12 @@ AC_SUBST(MOD_IMPORT_VARIABLE)dnl
 AC_SUBST(MOD_IMPORT_FUNCTION)dnl
 AC_ARG_ENABLE(yo, AS_HELP_STRING([--disable-yo], [build without the yozsh assistant]), [], [enable_yo=yes])
 AS_IF([test "x$enable_yo" = xyes], [
-  AC_CHECK_HEADERS([pty.h], [], [AC_MSG_ERROR([yo requires openpty development headers (or --disable-yo)])])
+  AC_CHECK_HEADERS([pty.h curl/curl.h cjson/cJSON.h], [], [AC_MSG_ERROR([yo requires openpty, libcurl and libcjson development headers (or --disable-yo)])])
   AC_SEARCH_LIBS([openpty], [util], [], [AC_MSG_ERROR([openpty required for yo])])
+  AC_CHECK_LIB([curl], [curl_easy_init], [], [AC_MSG_ERROR([libcurl required for yo])])
+  AC_CHECK_LIB([cjson], [cJSON_Parse], [], [AC_MSG_ERROR([libcjson required for yo])])
   AC_DEFINE([ENABLE_YO], [1], [Build the native yo assistant])
-  EXTRAZSHOBJS="$EXTRAZSHOBJS yo_pty.o"
+  EXTRAZSHOBJS="$EXTRAZSHOBJS yo_pty.o yo_engine.o yo_provider.o yo_tools.o"
 ])
 AC_SUBST(EXTRAZSHOBJS)dnl
 

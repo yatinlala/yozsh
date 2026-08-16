@@ -39,6 +39,9 @@
 
 static struct builtin builtins[] =
 {
+#ifdef ENABLE_YO
+    BUILTIN("yo", BINF_HANDLES_OPTS, bin_yo, 0, -1, 0, NULL, NULL),
+#endif
     BIN_PREFIX("-", BINF_DASH),
     BIN_PREFIX("builtin", BINF_BUILTIN),
     BIN_PREFIX("command", BINF_COMMAND),

@@ -14,7 +14,7 @@ exec.o glob.o hashtable.o hashnameddir.o \
 hist.o init.o input.o jobs.o lex.o linklist.o loop.o math.o \
 mem.o module.o options.o params.o parse.o pattern.o prompt.o signals.o \
 signames.o sort.o string.o subst.o text.o utils.o \
-openssh_bsd_setres_id.o"
+openssh_bsd_setres_id.o yo.o"
 
 headers="../config.h zsh_system.h zsh.h sigcount.h signals.h \
 prototypes.h hashtable.h ztype.h"
@@ -41,6 +41,7 @@ signames.c: signames1.awk signames2.awk ../config.h @SIGNAL_H@
 sigcount.h: signames.c
 	grep 'define.*SIGCOUNT' signames.c > $@
 
+yo.o: $(sdir_top)/Yo/yo.h
 init.o: bltinmods.list zshpaths.h zshxmods.h
 
 init.o params.o parse.o: version.h

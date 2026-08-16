@@ -81,8 +81,9 @@ NDRUNPATH =
 EXTRAZSHOBJS = @EXTRAZSHOBJS@
 
 YO_DIR = $(sdir_top)/Yo
-yo_pty.o: $(YO_DIR)/pty.c $(YO_DIR)/yo.h
+yo_%.o: $(YO_DIR)/%.c $(YO_DIR)/yo.h $(YO_DIR)/internal.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
+yo_tools.o: $(YO_DIR)/manual.h
 
 zsh$(EXEEXT): $(@L@IBZSH) $(@L@STMP) $(MAIN_OBJS) zsh.export $(EXTRAZSHOBJS)
 	rm -f $@
