@@ -87,25 +87,31 @@ bin_yo(UNUSED(char *name), char **args, UNUSED(Options ops), UNUSED(int func))
     return reply.kind == YO_ERROR;
 }
 
-/* mode 0: record accepted input; 1: submit yo; 2: resume a pending
- * exchange at the next PS1; 3: cancel on ZLE abort; 4: check for continuation. */
 /**/
 mod_export int
-yo_editor(int mode, char *line, int status, char **message, char **command)
+yo_editor_ready(int resume)
+{
+    return resume ? yo_continuing() : yo_tracking();
+}
+
+/**/
+mod_export void
+yo_editor_accept(char *line)
+{
+    if (line)
+        yo_accept(unmetafy(dupstring(line), NULL));
+    else
+        yo_cancel();
+}
+
+/* A NULL input resumes a pending exchange. Return true for chat, false
+ * for an editable suggestion or a diagnostic in the list area. */
+/**/
+mod_export int
+yo_editor(char *line, int status, char **message, char **command)
 {
     struct yo_result reply;
     char *input = line ? unmetafy(dupstring(line), NULL) : NULL;
-    if (mode == 4) return yo_continuing();
-    if (mode == 3) {
-        yo_cancel();
-        return 0;
-    }
-    if (!mode) {
-        yo_accept(input);
-        return 0;
-    }
-    if (mode == 2 && !yo_continuing())
-        return 0;
     request(input ? input + 2 : NULL, 1, status, &reply);
     *message = metafy(reply.message, -1, META_HEAPDUP);
     *command = reply.command ? metafy(reply.command, -1, META_HEAPDUP) : NULL;
@@ -119,7 +125,7 @@ yo_editor(int mode, char *line, int status, char **message, char **command)
     free(reply.json);
     free(reply.command);
     free(reply.message);
-    return reply.kind == YO_CHAT ? 2 : 1;
+    return reply.kind == YO_CHAT;
 }
 /**/
 #endif

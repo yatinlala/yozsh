@@ -1343,6 +1343,9 @@ zleread(char **lp, char **rp, int flags, int context, char *init, char *finish)
     unqueue_signals();	/* Should now be safe to acknowledge SIGWINCH */
 
     zlecallhook(init, NULL);
+#ifdef ENABLE_YO
+    yo_zle(1, pre_zle_status);
+#endif
 
     if (zleline && *zleline)
 	redrawhook();
@@ -1365,6 +1368,14 @@ zleread(char **lp, char **rp, int flags, int context, char *init, char *finish)
     if (done && !exit_pending && !errflag)
 	zlecallhook(finish, NULL);
 
+#ifdef ENABLE_YO
+    if (zlecontext == ZLCON_LINE_START && yo_editor_ready(0)) {
+        if (errflag || eofsent || !done)
+            yo_editor_accept(NULL);
+        else
+            yo_editor_accept(zlelineasstring(zleline, zlell, 0, NULL, NULL, 1));
+    }
+#endif
     statusline = NULL;
     invalidatelist();
     trashzle();

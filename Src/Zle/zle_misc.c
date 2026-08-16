@@ -397,9 +397,56 @@ poundinsert(UNUSED(char **args))
 }
 
 /**/
+#ifdef ENABLE_YO
+/**/
+int
+yo_zle(int resume, int status)
+{
+    char *line = NULL, *message = NULL, *command = NULL;
+    if (zlecontext != ZLCON_LINE_START || !EMULATION(EMULATE_ZSH))
+        return 0;
+    if (!resume) {
+        if (zlell < 2 || zleline[0] != ZWC('y') || zleline[1] != ZWC('o') ||
+            (zlell > 2 && !ZC_iblank(zleline[2])))
+            return 0;
+        line = zlelineasstring(zleline, zlell, 0, NULL, NULL, 1);
+        if (postdisplaylen) {
+            free(postdisplay);
+            postdisplay = NULL;
+            postdisplaylen = 0;
+        }
+        zrefresh();
+    } else if (!yo_editor_ready(1)) {
+        return 0;
+    } else if (zlell) {
+        yo_editor_accept(NULL);
+        return 0;
+    }
+    trashzle();
+    if (yo_editor(line, status, &message, &command)) {
+        fputs("\033[3;36m", shout);
+        zputs(message, shout);
+        fputs("\033[0m\n", shout);
+        setline("", ZSL_COPY | ZSL_TOEND);
+        histline = curhist;
+    } else {
+        if (command)
+            setline(command, ZSL_COPY | ZSL_TOEND);
+        showmsg(message);
+    }
+    return 1;
+}
+/**/
+#endif
+
+/**/
 int
 acceptline(UNUSED(char **args))
 {
+#ifdef ENABLE_YO
+    if (yo_zle(0, 0))
+        return 0;
+#endif
     done = 1;
     return 0;
 }

@@ -22,4 +22,5 @@ void yo_request(const char *input, int interactive, int status, struct yo_result
 void yo_accept(const char *line);
 void yo_cancel(void);
 int yo_continuing(void);
+int yo_tracking(void);
 #endif

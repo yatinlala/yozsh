@@ -172,6 +172,7 @@ void yo_cancel(void)
     pending_backend = NULL;
 }
 
+int yo_tracking(void) { return suggested != NULL; }
 int yo_continuing(void) { return executed != NULL; }
 
 void yo_accept(const char *line)
@@ -229,6 +230,7 @@ static void compact(struct config *c, const char *question)
     }
     c->error[0] = 0; /* Best effort. Never lose the original on a failed request. */
     del(messages); del(reply);
+    yo_progress("generating...");
 }
 
 static int nonblank(const char *s)
@@ -308,7 +310,7 @@ static void exchange(struct config *c, const char *input, int interactive, int s
     free(prompt);
     int lookups = 0;
     for (int i=0; i<=c->rounds && !yo_interrupted; i++) {
-        yo_progress("generating...");
+        if (i) yo_progress("generating...");
         Json *call = infer(c,system_prompt,messages,0);
         if (!call || yo_interrupted) { del(call); break; }
         const char *name = field(call,"name");
