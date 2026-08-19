@@ -1124,6 +1124,12 @@ zlecore(void)
      */
     while (!done && !errflag && !exit_pending) {
 	UNMETACHECK();
+#ifdef ENABLE_YO
+        /* Clearing a pending suggestion (e.g. Ctrl-U) must not turn an
+         * unrelated next command into an automatic continuation. */
+        if (!zlell && zlecontext == ZLCON_LINE_START && yo_editor_ready(0))
+            yo_editor_accept(NULL);
+#endif
 
 	statusline = NULL;
 	vilinerange = 0;

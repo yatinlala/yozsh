@@ -168,6 +168,16 @@ bindkey -e
         self.expect(b'ANSWERED')
         self.assertEqual(len(self.requests()), 2)
 
+    def test_kill_line_does_not_send_unrelated_command(self):
+        self.send(b"yo what's next\r")
+        self.expect(b'print RESULT')
+        self.send(b'\x15print unrelated\r')
+        self.expect(b'READY>')
+        self.send(b'yo question\r')
+        self.expect(b'ANSWERED')
+        self.assertEqual(len(self.requests()), 2)
+        self.assertNotIn('unrelated', str(self.requests()))
+
     def test_resize_and_exit(self):
         fcntl.ioctl(self.fd,termios.TIOCSWINSZ,struct.pack('HHHH', 37, 99, 0, 0))
         self.send(b'stty size\r')

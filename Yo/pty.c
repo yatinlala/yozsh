@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include "yo.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <pty.h>
 #include <signal.h>
@@ -148,6 +149,10 @@ static void relay(int master, pid_t child, const struct termios *saved)
     signal(SIGINT, SIG_IGN);
     signal(SIGQUIT, SIG_IGN);
     signal(SIGCHLD, SIG_DFL);
+    /* A large paste can fill the slave input queue while the foreground
+     * process fills its output queue. Never block the pump on input. */
+    int flags = fcntl(master,F_GETFL);
+    if (flags >= 0) fcntl(master,F_SETFL,flags|O_NONBLOCK);
     struct termios raw = *saved;
     cfmakeraw(&raw);
     tcsetattr(0, TCSANOW, &raw);
@@ -169,7 +174,7 @@ static void relay(int master, pid_t child, const struct termios *saved)
         if (rc < 0 || (exited && !(fds[1].revents & POLLIN))) break;
         if (fds[1].revents & (POLLIN|POLLHUP|POLLERR)) {
             ssize_t n = read(master, output, sizeof output);
-            if (n < 0 && errno == EINTR) continue;
+            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
             if (n <= 0) break;
             capture(output, n);
             if (send_all(1, output, n)) break;
@@ -177,14 +182,14 @@ static void relay(int master, pid_t child, const struct termios *saved)
         if (fds[0].revents & (POLLHUP|POLLERR)) break;
         if (fds[0].revents & POLLIN) {
             ssize_t n = read(0, input, sizeof input);
-            if (n < 0 && errno == EINTR) continue;
+            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
             if (n <= 0) break;
             pending = n;
             offset = 0;
         }
         if (fds[1].revents & POLLOUT) {
             ssize_t n = write(master, input+offset, pending);
-            if (n < 0 && errno == EINTR) continue;
+            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
             if (n <= 0) break;
             offset += n;
             pending -= n;
@@ -214,7 +219,11 @@ void yo_pty_init(void)
     if (bytes) {
         char *end;
         unsigned long value = strtoul(bytes, &end, 10);
-        if (!*end && value <= 256UL*1024*1024) capacity = value;
+        if (!*bytes || *end || value > 256UL*1024*1024) {
+            fprintf(stderr,"yo: invalid YOZSH_SCROLLBACK_BYTES; capture disabled\n");
+            return;
+        }
+        capacity = value;
     }
     if (!capacity || openpty(&master, &slave, NULL, &term, &size)) return;
     size_t len = sizeof(*ring) + capacity;
