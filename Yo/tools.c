@@ -87,7 +87,9 @@ static double now(void)
  * parameter goes through a shell; model arguments are always argv elements. */
 char *run_program(char *const argv[], const char *input, int timeout, size_t limit, const char *keycmd)
 {
-    FILE *in = tmpfile();
+    if (yo_interrupted) return NULL;
+    fflush(stdout);
+    FILE *in = input ? tmpfile() : fopen("/dev/null","r");
     int out[2], status = 0;
     if (!in) return NULL;
     if ((input && fputs(input, in) < 0) || fseek(in,0,SEEK_SET) || pipe(out)) {
@@ -110,10 +112,10 @@ char *run_program(char *const argv[], const char *input, int timeout, size_t lim
         if (nullfd < 0 || dup2(nullfd,2) < 0) _exit(126);
         close(nullfd);
         if (keycmd) yo_key_command(keycmd);
-        if (eq(argv[0],"codex") || eq(argv[0],"xdg-launch")) {
-            unsetenv("OPENAI_API_KEY");
-            unsetenv("CODEX_API_KEY");
-        }
+        /* Do not pass cloud credentials to help, search or CLI tools. */
+        const char *keys[] = {"ANTHROPIC_API_KEY","OPENAI_API_KEY","OPENROUTER_API_KEY",
+            "LLAMA_API_KEY","COMPATIBLE_API_KEY","CODEX_API_KEY",NULL};
+        for (int i=0; keys[i]; i++) unsetenv(keys[i]);
         if (eq(argv[0],"man")) {
             unsetenv("MAN_KEEP_FORMATTING");
             setenv("MANOPT","",1);
@@ -194,6 +196,22 @@ Json *tool_specs(struct config *c)
     return list;
 }
 
+/* Even --help runs a binary. Restrict the fallback to package-owned
+ * programs, and fail closed without a supported local package database. */
+static int packaged(char *path)
+{
+    char *pacman[] = {"pacman","-Qoq","--",path,NULL};
+    char *dpkg[] = {"dpkg-query","-S",path,NULL};
+    char *rpm[] = {"rpm","-qf",path,NULL};
+    char **cmd = available("pacman") ? pacman : available("dpkg-query") ? dpkg :
+                 available("rpm") ? rpm : NULL;
+    if (!cmd) return 0;
+    char *s = run_program(cmd,NULL,3,8192,NULL);
+    int ok = s && *s;
+    free(s);
+    return ok;
+}
+
 static char *lookup(const char *page, const char *topic)
 {
     if (!page || !topic || !isalnum((unsigned char)*page) || strlen(page)>80 || strlen(topic)>160 ||
@@ -207,7 +225,7 @@ static char *lookup(const char *page, const char *topic)
             "--ro-bind","/usr","/usr","--symlink","usr/bin","/bin","--symlink","usr/lib","/lib",
             "--symlink","usr/lib64","/lib64","--dev","/dev","--tmpfs","/tmp","--chdir","/tmp",
             "--setenv","PATH","/usr/bin",path,"--help",NULL};
-        if (!access(path,X_OK) && !yo_disabled("help_fallback"))
+        if (!yo_disabled("help_fallback") && available("bwrap") && !access(path,X_OK) && packaged(path))
             text = run_program(help,NULL,3,2000000,NULL);
         free(path);
     }

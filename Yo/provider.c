@@ -53,11 +53,12 @@ Json *http_request(struct config *c, const char *path, Json *body)
     CURLcode rc = curl_easy_perform(curl);
     long code = 0;
     curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&code);
-    Json *result = parse_json(b.s);
+    Json *result = b.s && strlen(b.s) == b.n ? parse_json(b.s) : NULL;
     Json *err = get(result,"error");
     if (rc != CURLE_OK || code/100 != 2 || !result || (err && !cJSON_IsNull(err))) {
         const char *reason = field(err,"message");
         if (rc != CURLE_OK) reason = curl_easy_strerror(rc);
+        if (reason && c->key && strstr(reason,c->key)) reason = NULL;
         snprintf(c->error,sizeof(c->error),"%s HTTP %ld: %.400s",c->backend,code,
                  reason ? reason : "invalid response; check endpoint, key and model");
         del(result);
