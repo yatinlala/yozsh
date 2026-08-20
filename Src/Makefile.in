@@ -82,8 +82,15 @@ EXTRAZSHOBJS = @EXTRAZSHOBJS@
 
 YO_DIR = $(sdir_top)/Yo
 yo_%.o: $(YO_DIR)/%.c $(YO_DIR)/yo.h $(YO_DIR)/internal.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
-yo_tools.o: $(YO_DIR)/manual.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -I. -c -o $@ $<
+yo_tools.o: yo_manual.h
+
+# Embed the same UTF-8 guide that users read; no runtime source-tree path.
+yo_manual.h: $(YO_DIR)/docs/usage.md
+	( echo 'static const char manual[] = {'; \
+	  od -An -v -tu1 $< | $(AWK) '{ for (i=1; i<=NF; ++i) printf "%s,", $$i; print "" }'; \
+	  echo '0};' ) > $@.tmp
+	mv $@.tmp $@
 
 zsh$(EXEEXT): $(@L@IBZSH) $(@L@STMP) $(MAIN_OBJS) zsh.export $(EXTRAZSHOBJS)
 	rm -f $@
@@ -195,7 +202,7 @@ mostlyclean-here:
 .PHONY: mostlyclean-here
 
 clean-here:
-	rm -f modules.stamp zsh$(EXEEXT)
+	rm -f modules.stamp zsh$(EXEEXT) yo_manual.h yo_manual.h.tmp yo_*.o
 	rm -f libzsh-*.$(DL_EXT)
 .PHONY: clean-here
 
