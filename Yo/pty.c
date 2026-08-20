@@ -26,8 +26,10 @@ static volatile sig_atomic_t resized, stopping;
 
 static void notify(int sig)
 {
-    if (sig == SIGWINCH) resized = 1;
-    else stopping = sig;
+    if (sig == SIGWINCH)
+        resized = 1;
+    else
+        stopping = sig;
 }
 
 /* Keep the escape parser across read boundaries. Skip OSC/DCS strings,
@@ -45,30 +47,43 @@ static void capture(const unsigned char *buf, size_t len)
         unsigned char c = buf[i];
         switch (state) {
         case NORMAL:
-            if (c == 27) state = ESC;
-            else if (!alt && ((c >= 32 && c != 127) || c == '\n' || c == '\r' || c == '\t' || c == '\b'))
+            if (c == 27)
+                state = ESC;
+            else if (!alt &&
+                     ((c >= 32 && c != 127) || c == '\n' || c == '\r' || c == '\t' || c == '\b'))
                 ring->data[end++ % capacity] = c;
             break;
         case ESC:
-            if (c == '[') { n = 0; state = CSI; }
-            else if (c && strchr("]PX^_", c)) state = STRING;
-            else state = c >= 32 && c <= 47 ? CHARSET : NORMAL;
+            if (c == '[') {
+                n = 0;
+                state = CSI;
+            } else if (c && strchr("]PX^_", c))
+                state = STRING;
+            else
+                state = c >= 32 && c <= 47 ? CHARSET : NORMAL;
             break;
         case CSI:
             if (c >= 64 && c <= 126) {
                 arg[n] = 0;
                 if ((c == 'h' || c == 'l') &&
-                    (!strcmp(arg,"?1049") || !strcmp(arg,"?1047") || !strcmp(arg,"?47")))
+                    (!strcmp(arg, "?1049") || !strcmp(arg, "?1047") || !strcmp(arg, "?47")))
                     alt = c == 'h';
                 state = NORMAL;
-            } else if (n < sizeof(arg)-1) arg[n++] = c;
+            } else if (n < sizeof(arg) - 1)
+                arg[n++] = c;
             break;
         case STRING:
-            if (c == 7) state = NORMAL;
-            else if (c == 27) state = STRING_ESC;
+            if (c == 7)
+                state = NORMAL;
+            else if (c == 27)
+                state = STRING_ESC;
             break;
-        case STRING_ESC: state = c == '\\' ? NORMAL : STRING; break;
-        case CHARSET: state = NORMAL; break;
+        case STRING_ESC:
+            state = c == '\\' ? NORMAL : STRING;
+            break;
+        case CHARSET:
+            state = NORMAL;
+            break;
         }
     }
     ring->end = end;
@@ -81,47 +96,61 @@ void yo_clear(void) { cleared = yo_mark(); }
 
 char *yo_snapshot(uint64_t start, int lines, int chars)
 {
-    if (!ring || lines <= 0 || chars <= 0) return strdup("");
+    if (!ring || lines <= 0 || chars <= 0)
+        return strdup("");
     char *raw = malloc(capacity + 1);
-    if (!raw) return NULL;
+    if (!raw)
+        return NULL;
     size_t len = 0;
-    if (start < cleared) start = cleared;
+    if (start < cleared)
+        start = cleared;
     for (int attempt = 0; attempt < 20; attempt++) {
         uint64_t seq = ring->seq, end = ring->end;
-        if (seq & 1) continue;
+        if (seq & 1)
+            continue;
         len = end > start ? end - start : 0;
-        if (len > capacity) len = capacity;
+        if (len > capacity)
+            len = capacity;
         size_t pos = (end - len) % capacity;
         size_t first = capacity - pos < len ? capacity - pos : len;
         memcpy(raw, ring->data + pos, first);
         memcpy(raw + first, ring->data, len - first);
         atomic_thread_fence(memory_order_seq_cst);
-        if (seq == ring->seq) break;
+        if (seq == ring->seq)
+            break;
         len = 0;
     }
     size_t out = 0, row = 0;
     for (size_t i = 0; i < len; i++) {
         char c = raw[i];
         if (c == '\r') {
-            if (i+1 < len && raw[i+1] != '\n' && raw[i+1] != '\r') out = row;
+            if (i + 1 < len && raw[i + 1] != '\n' && raw[i + 1] != '\r')
+                out = row;
         } else if (c == '\b') {
             if (out > row) {
-                do { out--; } while (out > row && (raw[out] & 0xc0) == 0x80);
+                do {
+                    out--;
+                } while (out > row && (raw[out] & 0xc0) == 0x80);
             }
         } else {
             raw[out++] = c;
-            if (c == '\n') row = out;
+            if (c == '\n')
+                row = out;
         }
     }
-    while (out && raw[out-1] == '\n') out--;
+    while (out && raw[out - 1] == '\n')
+        out--;
     size_t i = out;
     while (i && chars > 0) {
-        if (raw[i-1] == '\n' && !--lines) break;
-        if ((raw[--i] & 0xc0) != 0x80) chars--;
+        if (raw[i - 1] == '\n' && !--lines)
+            break;
+        if ((raw[--i] & 0xc0) != 0x80)
+            chars--;
     }
-    while (i < out && (raw[i] & 0xc0) == 0x80) i++;
-    memmove(raw, raw+i, out-i);
-    raw[out-i] = 0;
+    while (i < out && (raw[i] & 0xc0) == 0x80)
+        i++;
+    memmove(raw, raw + i, out - i);
+    raw[out - i] = 0;
     return raw;
 }
 
@@ -129,8 +158,10 @@ static int send_all(int fd, const unsigned char *buf, size_t n)
 {
     while (n && !stopping) {
         ssize_t k = write(fd, buf, n);
-        if (k < 0 && errno == EINTR) continue;
-        if (k <= 0) return -1;
+        if (k < 0 && errno == EINTR)
+            continue;
+        if (k <= 0)
+            return -1;
         buf += k;
         n -= k;
     }
@@ -139,7 +170,7 @@ static int send_all(int fd, const unsigned char *buf, size_t n)
 
 static void relay(int master, pid_t child, const struct termios *saved)
 {
-    struct sigaction sa = { .sa_handler = notify };
+    struct sigaction sa = {.sa_handler = notify};
     sigemptyset(&sa.sa_mask);
     sigaction(SIGWINCH, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
@@ -151,8 +182,9 @@ static void relay(int master, pid_t child, const struct termios *saved)
     signal(SIGCHLD, SIG_DFL);
     /* A large paste can fill the slave input queue while the foreground
      * process fills its output queue. Never block the pump on input. */
-    int flags = fcntl(master,F_GETFL);
-    if (flags >= 0) fcntl(master,F_SETFL,flags|O_NONBLOCK);
+    int flags = fcntl(master, F_GETFL);
+    if (flags >= 0)
+        fcntl(master, F_SETFL, flags | O_NONBLOCK);
     struct termios raw = *saved;
     cfmakeraw(&raw);
     tcsetattr(0, TCSANOW, &raw);
@@ -164,33 +196,45 @@ static void relay(int master, pid_t child, const struct termios *saved)
         if (resized) {
             struct winsize size;
             resized = 0;
-            if (!ioctl(0, TIOCGWINSZ, &size)) ioctl(master, TIOCSWINSZ, &size);
+            if (!ioctl(0, TIOCGWINSZ, &size))
+                ioctl(master, TIOCSWINSZ, &size);
         }
-        if (!exited) exited = waitpid(child, &status, WNOHANG) == child;
+        if (!exited)
+            exited = waitpid(child, &status, WNOHANG) == child;
         struct pollfd fds[] = {{0, pending ? 0 : POLLIN, 0},
                                {master, POLLIN | (pending ? POLLOUT : 0), 0}};
         int rc = poll(fds, 2, exited ? 0 : 250);
-        if (rc < 0 && errno == EINTR) continue;
-        if (rc < 0 || (exited && !(fds[1].revents & POLLIN))) break;
-        if (fds[1].revents & (POLLIN|POLLHUP|POLLERR)) {
+        if (rc < 0 && errno == EINTR)
+            continue;
+        if (rc < 0 || (exited && !(fds[1].revents & POLLIN)))
+            break;
+        if (fds[1].revents & (POLLIN | POLLHUP | POLLERR)) {
             ssize_t n = read(master, output, sizeof output);
-            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-            if (n <= 0) break;
+            if (n < 0 && (errno == EINTR || errno == EAGAIN))
+                continue;
+            if (n <= 0)
+                break;
             capture(output, n);
-            if (send_all(1, output, n)) break;
+            if (send_all(1, output, n))
+                break;
         }
-        if (fds[0].revents & (POLLHUP|POLLERR)) break;
+        if (fds[0].revents & (POLLHUP | POLLERR))
+            break;
         if (fds[0].revents & POLLIN) {
             ssize_t n = read(0, input, sizeof input);
-            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-            if (n <= 0) break;
+            if (n < 0 && (errno == EINTR || errno == EAGAIN))
+                continue;
+            if (n <= 0)
+                break;
             pending = n;
             offset = 0;
         }
         if (fds[1].revents & POLLOUT) {
-            ssize_t n = write(master, input+offset, pending);
-            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-            if (n <= 0) break;
+            ssize_t n = write(master, input + offset, pending);
+            if (n < 0 && (errno == EINTR || errno == EAGAIN))
+                continue;
+            if (n <= 0)
+                break;
             offset += n;
             pending -= n;
         }
@@ -198,8 +242,10 @@ static void relay(int master, pid_t child, const struct termios *saved)
     tcsetattr(0, TCSANOW, saved);
     close(master);
     if (!exited) {
-        if (stopping) kill(child, stopping);
-        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+        if (stopping)
+            kill(child, stopping);
+        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
+        }
     }
     _exit(WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status));
 }
@@ -211,23 +257,26 @@ void yo_pty_init(void)
     struct stat tty, other;
     int master, slave;
     const char *bytes = getenv("YOZSH_SCROLLBACK_BYTES");
-    if (tcgetpgrp(0) != getpgrp() || tcgetattr(0, &term) ||
-        ioctl(0, TIOCGWINSZ, &size) || fstat(0, &tty)) return;
+    if (tcgetpgrp(0) != getpgrp() || tcgetattr(0, &term) || ioctl(0, TIOCGWINSZ, &size) ||
+        fstat(0, &tty))
+        return;
     for (int fd = 1; fd <= 2; fd++)
-        if (fstat(fd, &other) || tty.st_rdev != other.st_rdev || !isatty(fd)) return;
+        if (fstat(fd, &other) || tty.st_rdev != other.st_rdev || !isatty(fd))
+            return;
     capacity = 1024 * 1024;
     if (bytes) {
         char *end;
         unsigned long value = strtoul(bytes, &end, 10);
-        if (!*bytes || *end || value > 256UL*1024*1024) {
-            fprintf(stderr,"yo: invalid YOZSH_SCROLLBACK_BYTES; capture disabled\n");
+        if (!*bytes || *end || value > 256UL * 1024 * 1024) {
+            fprintf(stderr, "yo: invalid YOZSH_SCROLLBACK_BYTES; capture disabled\n");
             return;
         }
         capacity = value;
     }
-    if (!capacity || openpty(&master, &slave, NULL, &term, &size)) return;
+    if (!capacity || openpty(&master, &slave, NULL, &term, &size))
+        return;
     size_t len = sizeof(*ring) + capacity;
-    ring = mmap(NULL, len, PROT_READ|PROT_WRITE, MAP_SHARED|MAP_ANONYMOUS, -1, 0);
+    ring = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (ring != MAP_FAILED) {
         pid_t child = fork();
         if (child > 0) {
@@ -235,8 +284,11 @@ void yo_pty_init(void)
             relay(master, child, &term);
         } else if (!child) {
             close(master);
-            if (setsid() < 0 || ioctl(slave, TIOCSCTTY, 0)) _exit(1);
-            for (int i = 0; i < 3; i++) if (dup2(slave, i) < 0) _exit(1);
+            if (setsid() < 0 || ioctl(slave, TIOCSCTTY, 0))
+                _exit(1);
+            for (int i = 0; i < 3; i++)
+                if (dup2(slave, i) < 0)
+                    _exit(1);
             close(slave);
             return;
         }

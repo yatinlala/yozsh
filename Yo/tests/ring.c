@@ -4,7 +4,8 @@
 
 static void feed(const char *s)
 {
-    while (*s) capture((const unsigned char *)s++, 1);
+    while (*s)
+        capture((const unsigned char *)s++, 1);
 }
 
 static void expect(const char *s, int count, int chars)

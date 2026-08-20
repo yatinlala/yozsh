@@ -22,10 +22,7 @@ static inline const char *field(Json *j, const char *key)
 {
     return cJSON_GetStringValue(get(j, key));
 }
-static inline int eq(const char *a, const char *b)
-{
-    return a && b && !strcmp(a,b);
-}
+static inline int eq(const char *a, const char *b) { return a && b && !strcmp(a, b); }
 
 enum api { ANTHROPIC, RESPONSES, CHAT, CODEX };
 struct config {
@@ -39,11 +36,12 @@ struct config {
 extern volatile sig_atomic_t yo_interrupted;
 const char *setting(const char *name, const char *fallback);
 const char *backend_setting(struct config *cfg, const char *suffix, const char *fallback);
-char *format(const char *fmt, ...) __attribute__((format(printf,1,2)));
+char *format(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 Json *message(const char *role, const char *content);
 Json *parse_json(const char *s);
 void clean_text(char *s);
-char *run_program(char *const argv[], const char *input, int timeout, size_t limit, const char *keycmd);
+char *run_program(char *const argv[], const char *input, int timeout, size_t limit,
+                  const char *keycmd);
 int available(const char *name);
 Json *tool_specs(struct config *cfg);
 char *use_tool(struct config *cfg, const char *name, Json *args, int *lookups);
