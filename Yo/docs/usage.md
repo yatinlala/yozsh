@@ -56,6 +56,12 @@ it receives your key and request. Use HTTPS outside loopback.
 Without a configured model, llama and compatible query /models. One model
 is chosen automatically; otherwise specify one of the listed IDs. The
 server must support tool calls. No model is downloaded or started by Zsh.
+For existing Yokit setups, a local model file path is resolved to its
+matching router alias under `${LLMS:-$HOME/.local/share/llms}/router`
+(`NAME.gguf` or `NAME/model.gguf`, symlinks supported). Prefer served IDs.
+YOZSH_SYSTEM_PROMPT appends a custom instruction to the default guidance;
+YOZSH_B_SYSTEM_PROMPT takes precedence for one backend. Neither changes
+the dispatcher's tool permissions.
 
 HTTP authentication uses `B_API_KEY` first, otherwise the first line of
 stdout from the trusted Zsh command in `YOZSH_B_API_KEY_CMD`. Keys are

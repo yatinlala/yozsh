@@ -109,7 +109,18 @@ class HTTP(unittest.TestCase):
         self.assertEqual(self.requests[2][2]['model'],'only-model')
         self.assertEqual(len(self.requests[2][2]['messages']),2)
 
-    def test_compaction_and_reset(self):
+    def test_local_alias_and_prompt(self):
+        (self.home/'model.gguf').touch()
+        router = self.home/'router'/'alias'
+        router.mkdir(parents=True)
+        (router/'model.gguf').symlink_to(self.home/'model.gguf')
+        self.shell('''LLMS=$HOME YOZSH_LLAMA_MODEL=$HOME/model.gguf
+        YOZSH_LLAMA_SYSTEM_PROMPT='prefer zsh builtins'
+        yo -b local hi''',text('ok'))
+        self.assertEqual(self.requests[0][2]['model'],'alias')
+        self.assertIn('prefer zsh builtins',self.requests[0][2]['messages'][0]['content'])
+
+    def test_compaction(self):
         self.shell('''
         YOZSH_BACKEND=compatible YOZSH_COMPATIBLE_MODEL=demo
         YOZSH_CONTEXT_WINDOW=256

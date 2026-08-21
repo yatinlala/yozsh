@@ -2,7 +2,8 @@
 #define _GNU_SOURCE
 #include "internal.h"
 #include <ctype.h>
-#include <errno.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static const char usage[] = "yo [-b|--backend NAME] [-m|--model MODEL] [--] request\n"
@@ -127,6 +128,39 @@ static char *describe(struct config *c)
                   c->web ? (c->native_web ? "native" : "ddgs") : "off", c->search_results);
 }
 
+/* Yokit accepted a GGUF filename as well as an alias. Resolve by inode
+ * (including symlinks) rather than starting a second inference process. */
+static char *router_alias(const struct stat *model)
+{
+    const char *llms = setting("LLMS", NULL);
+    char *root = llms ? format("%s/router", llms)
+                      : format("%s/.local/share/llms/router", setting("HOME", ""));
+    DIR *dir = opendir(root);
+    char *alias = NULL;
+    if (dir) {
+        struct dirent *e;
+        while ((e = readdir(dir))) {
+            const char *name = e->d_name;
+            if (*name == '.')
+                continue;
+            size_t len = strlen(name);
+            int file = len > 5 && eq(name + len - 5, ".gguf");
+            char *candidate = format("%s/%s%s", root, name, file ? "" : "/model.gguf");
+            struct stat sb;
+            int matches =
+                !stat(candidate, &sb) && model->st_dev == sb.st_dev && model->st_ino == sb.st_ino;
+            free(candidate);
+            if (matches) {
+                alias = strndup(name, file ? len - 5 : len);
+                break;
+            }
+        }
+        closedir(dir);
+    }
+    free(root);
+    return alias;
+}
+
 static int prepare(struct config *c, char **owned_key, char **discovered)
 {
     if (c->api == CODEX)
@@ -157,6 +191,17 @@ static int prepare(struct config *c, char **owned_key, char **discovered)
     if (c->key && (!*c->key || strpbrk(c->key, "\r\n"))) {
         strcpy(c->error, "expected a single-line API key");
         return 0;
+    }
+    struct stat model_file;
+    if (eq(c->backend, "llama") && c->model && strchr(c->model, '/') &&
+        !stat(c->model, &model_file) && S_ISREG(model_file.st_mode)) {
+        c->model = *discovered = router_alias(&model_file);
+        if (!c->model) {
+            strcpy(
+                c->error,
+                "no llama router alias for this model file; set YOZSH_LLAMA_MODEL to a served ID");
+            return 0;
+        }
     }
     if (!c->model) {
         Json *result = http_request(c, "models", NULL);
@@ -374,11 +419,13 @@ static void exchange(struct config *c, const char *input, int interactive, int s
     Json *messages = cJSON_Duplicate(history, 1);
     add(messages, message("user", prompt));
     free(prompt);
+    const char *hint = backend_setting(c, "SYSTEM_PROMPT", setting("YOZSH_SYSTEM_PROMPT", NULL));
+    char *prompt_with_hint = hint ? format("%s\n%s", system_prompt, hint) : NULL;
     int lookups = 0;
     for (int i = 0; i <= c->rounds && !yo_interrupted; i++) {
         if (i)
             yo_progress("generating...");
-        Json *call = infer(c, system_prompt, messages, 0);
+        Json *call = infer(c, prompt_with_hint ? prompt_with_hint : system_prompt, messages, 0);
         if (!call || yo_interrupted) {
             del(call);
             break;
@@ -406,6 +453,7 @@ static void exchange(struct config *c, const char *input, int interactive, int s
         put(m, "call", call);
         add(messages, m);
     }
+    free(prompt_with_hint);
     free(query);
     del(messages);
 cleanup:
