@@ -1,0 +1,87 @@
+# yozsh
+
+A Zsh fork with a native `yo` assistant. Type a question at the prompt, or
+ask for a command. Suggestions go back into the **editable command line**,
+not into the executor. Normal Tab completion, vi/Emacs editing and key
+bindings remain in charge.
+
+```console
+% yo what's the difference between > and >>?
+% yo find all files larger than 100 MB here
+% yo -b local explain the last error
+% yo -b codex help me work through the build failure
+```
+
+A step marked **[awaiting result]** sends the edited command, status and
+recent output to the selected backend after you run it. Press Ctrl-C to
+cancel. The assistant can also request terminal scrollback, documentation
+and web search. Read the [privacy and configuration guide](Yo/docs/usage.md)
+before using it in a session with sensitive output.
+
+## Build and try without installing
+
+Initial target: Linux, a C11 compiler, GNU Make, Autoconf, normal Zsh build
+dependencies (including terminal headers), libcurl and cJSON development
+headers. For example, libcurl4-openssl-dev and libcjson-dev on Debian, curl
+and cjson on Arch. Yodl builds the upstream manuals. No Python is needed to
+run yozsh itself.
+
+From a clean checkout:
+
+```sh
+Util/preconfig
+./configure --prefix="$HOME/.local/yozsh" --program-prefix=yo
+make -j4
+make MODDIR="$PWD/Yo/tests/Modules" install.modules
+ZDOTDIR="$PWD/Yo/demo" ./Src/zsh -di
+```
+
+The last line starts an isolated shell using the matching build-tree
+modules, not the user's .zshrc. Try `yo --config` without any credentials.
+For real questions, set one of these **inside the demo shell**:
+
+```zsh
+# Anthropic (default), or use an existing ANTHROPIC_API_KEY
+YOZSH_ANTHROPIC_API_KEY_CMD='pass show api/anthropic'
+
+# Alternatively, a running llama.cpp server; /v1/models discovers one model
+YOZSH_BACKEND=llama
+YOZSH_LLAMA_URL=http://127.0.0.1:9931/v1
+```
+
+OpenAI, OpenRouter, the signed-in Codex CLI and generic Chat Completions
+servers are supported too. [All backends and settings](Yo/docs/usage.md).
+
+For an installed build, with the prefix and program prefix above, run
+`make install` and use `$HOME/.local/yozsh/bin/yozsh`. The build-tree
+executable is still `Src/zsh`. Install the matching modules, **not just
+the binary**. Check your configure prefix before installing an existing
+checkout. No need to replace your system shell. Use `./configure --disable-yo`
+to build without the assistant and its dependencies.
+
+### Existing Zsh setups
+
+Do not source a second implementation such as yokit in the fork. It can
+shadow the builtin and intercept Enter first. For a shared .zshrc:
+
+```zsh
+if (( $+builtins[yo] )); then
+  # Optional: silence zsh-autosuggestions for yo without changing Tab.
+  source /path/to/yozsh/Yo/autosuggestions.zsh
+else
+  # Source your old yo widget here if needed.
+fi
+```
+
+Use the snippet after setting your autosuggestion ignore patterns. A plugin
+that never delegates to native accept-line needs its own integration.
+`whence -w yo` should report a builtin. Syntax highlighters that recognize
+builtins need no placeholder function.
+
+## Project guide
+
+- [User manual and runtime parameters](Yo/docs/usage.md) — also embedded for shell_docs
+- [Architecture and rationale](Yo/docs/architecture.md) — PTY, ZLE, model loop and source map
+- [Tests and backend development](Yo/docs/development.md)
+- [Roadmap and limitations](Yo/docs/TODO.md)
+- [Upstream Zsh README](README), [installation notes](INSTALL) and [licence](LICENCE)
