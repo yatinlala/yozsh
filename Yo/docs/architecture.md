@@ -2,10 +2,11 @@
 
 ## Where the fork starts
 
-The two references solved different problems. The original Yokit was a
-ZLE widget: it already handled literal questions, editable suggestions,
+The two references solved different problems. [Yokit](../../contrib/yokit.zsh)
+remains available as a [standalone alternative for stock Zsh](../../README.md#yokit-for-stock-zsh).
+Its ZLE widget handles literal questions, editable suggestions,
 JSON for scripts, CLI authentication, a llama router and constrained
-manual lookup. It depended on Kitty remote control for terminal output.
+manual lookup. It uses Kitty remote control for optional terminal output.
 Yosh (the Bash/Readline fork) instead put a pseudo-terminal below the shell
 and let the model request context, remember exchanges, compact history and
 guide a sequence of commands. This implementation uses those ideas, not a

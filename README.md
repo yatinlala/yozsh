@@ -5,6 +5,9 @@ ask for a command. Suggestions go back into the **editable command line**,
 not into the executor. Normal Tab completion, vi/Emacs editing and key
 bindings remain in charge.
 
+Prefer stock Zsh? [Yokit](#yokit-for-stock-zsh) provides editable command
+suggestions and chat without building the fork.
+
 ```console
 % yo what's the difference between > and >>?
 % yo find all files larger than 100 MB here
@@ -59,24 +62,38 @@ the binary**. Check your configure prefix before installing an existing
 checkout. No need to replace your system shell. Use `./configure --disable-yo`
 to build without the assistant and its dependencies.
 
-### Existing Zsh setups
+## Yokit for stock Zsh
 
-Do not source a second implementation such as yokit in the fork. It can
-shadow the builtin and intercept Enter first. For a shared .zshrc:
+[Yokit](contrib/yokit.zsh) is a standalone ZLE widget. It supports Anthropic
+(default), OpenRouter, Codex and a local llama-router. It needs `jq` and
+`timeout`, plus `curl` for HTTP backends or a signed-in `codex` CLI for Codex.
+Use `YOKIT_*` settings, not the fork's `YOZSH_*` parameters. For Anthropic,
+set `ANTHROPIC_API_KEY` or store the key in `pass` at `api/yokit-anthropic`.
+
+Unlike the fork, Yokit has no PTY relay, conversation memory or multi-step
+continuations. If Kitty remote control is available, Yokit includes recent
+terminal output in **every non-local request**. Set
+`YOKIT_SCROLLBACK_LENGTH=0` to disable that. It works without Kitty if you
+don't need terminal context.
+
+For a shared `.zshrc`, load Yokit only when the native builtin is absent.
+Otherwise the widget can intercept Enter before the fork does. Adjust the
+checkout path and place this after your keymap and autosuggestion settings:
 
 ```zsh
 if (( $+builtins[yo] )); then
   # Optional: silence zsh-autosuggestions for yo without changing Tab.
-  source /path/to/yozsh/Yo/autosuggestions.zsh
+  source ~/software/yozsh/Yo/autosuggestions.zsh
 else
-  # Source your old yo widget here if needed.
+  source ~/software/yozsh/contrib/yokit.zsh
+  # Yokit binds Enter and Ctrl-J in vi insert mode. For Emacs mode add:
+  # bindkey -M emacs '^M' _yo_accept_line
+  # bindkey -M emacs '^J' _yo_accept_line
 fi
 ```
 
-Use the snippet after setting your autosuggestion ignore patterns. A plugin
-that never delegates to native accept-line needs its own integration.
-`whence -w yo` should report a builtin. Syntax highlighters that recognize
-builtins need no placeholder function.
+`whence -w yo` should report a function on stock Zsh and a builtin in the
+fork. Try `yo -b codex explain this error` to override the backend once.
 
 ## Project guide
 
