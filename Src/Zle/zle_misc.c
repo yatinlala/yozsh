@@ -424,9 +424,8 @@ yo_zle(int resume, int status)
     }
     trashzle();
     if (yo_editor(line, status, &message, &command)) {
-        fputs("\033[3;36m", shout);
         zputs(message, shout);
-        fputs("\033[0m\n", shout);
+        putc('\n', shout);
         setline("", ZSL_COPY | ZSL_TOEND);
         histline = curhist;
     } else {

@@ -106,6 +106,18 @@ bindkey -e
         self.assertIn('Exit status: 1', cont['request'])
         self.assertIn('RESULTEDIT', cont['terminal_output'])
 
+    def test_wrapped_config_leaves_empty_prompt(self):
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 42, 0, 0))
+        self.send(b'yo --config\r')
+        self.expect(b'backend=codex')
+        self.expect(b'max_search_results=')
+        self.expect(b'READY>')
+        # Backspace after normal input must not reveal an old yo command.
+        self.send(b'print okX\x7f > result\r')
+        self.expect(b'READY>')
+        self.assertEqual((self.home/'result').read_text(), 'ok\n')
+        self.assertFalse((self.home/'requests').exists())
+
     def test_scrollback_reset_chat_and_history(self):
         self.send(b"print PREVIOUS-OUTPUT\r")
         self.expect(b'READY>')
@@ -119,7 +131,8 @@ bindkey -e
         self.assertIn('PREVIOUS-OUTPUT', second[-1]['content'])
         self.send(b'\x15yo --reset\r')
         self.expect(b'cleared')
-        self.send(b'\x15yo screen\r')
+        self.expect(b'READY>')
+        self.send(b'yo screen\r')
         self.expect(b'READ-OK')
         self.assertNotIn('PREVIOUS-OUTPUT', str(self.requests()[-1]))
 

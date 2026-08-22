@@ -22,7 +22,8 @@ Options before the request: `-b NAME`, `--backend NAME`, `--backend=NAME`,
 `-m MODEL`, `--model MODEL`, `--model=MODEL`. Use `--` before a request
 starting with a dash. Overrides apply to this request and its continuations.
 `--config` prints operational settings, never retrieves credentials and does
-not contact the provider. `--reset` forgets the AI conversation and sets a new
+not contact the provider. Informational commands print above a fresh, empty
+prompt. `--reset` forgets the AI conversation and sets a new
 scrollback boundary, not a secure memory wipe or a Zsh history deletion.
 
 Outside ZLE, `yo` is a real builtin. Normal shell parsing applies: quote the

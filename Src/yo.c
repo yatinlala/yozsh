@@ -104,8 +104,8 @@ yo_editor_accept(char *line)
         yo_cancel();
 }
 
-/* A NULL input resumes a pending exchange. Return true for chat, false
- * for an editable suggestion or a diagnostic in the list area. */
+/* A NULL input resumes a pending exchange. True means persistent output
+ * above a fresh prompt; false keeps the editor open for review or retry. */
 /**/
 mod_export int
 yo_editor(char *line, int status, char **message, char **command)
@@ -115,6 +115,8 @@ yo_editor(char *line, int status, char **message, char **command)
     request(input ? input + 2 : NULL, 1, status, &reply);
     *message = metafy(reply.message, -1, META_HEAPDUP);
     *command = reply.command ? metafy(reply.command, -1, META_HEAPDUP) : NULL;
+    if (reply.kind == YO_CHAT)
+        *message = zhtricat("\033[3;36m", *message, "\033[0m");
     if (reply.kind == YO_CHAT && line) {
         struct options options;
         char *args[] = {line, NULL};
@@ -125,7 +127,7 @@ yo_editor(char *line, int status, char **message, char **command)
     free(reply.json);
     free(reply.command);
     free(reply.message);
-    return reply.kind == YO_CHAT;
+    return reply.kind == YO_CHAT || reply.kind == YO_INFO;
 }
 /**/
 #endif
