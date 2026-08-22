@@ -58,6 +58,12 @@ For a no-assistant check, use a separate clean tree with
 - **Runtime setting:** use the setting helpers in Yo/engine.c, check bounds
   and document the default and scope in usage.md. That file becomes
   Src/yo_manual.h at build time. Don't edit the generated header.
+- **Branches:** yozsh holds the fork: our commits on top of the stable tag
+  zsh-5.9.2. master only mirrors upstream's development branch; never
+  commit to it. Building on a release keeps familiar behavior, such as
+  EDITOR=nvim selecting vi mode, and avoids debugging unreleased ZLE
+  changes. Move only to a newer stable tag, e.g.
+  `git rebase --onto zsh-X.Y zsh-5.9.2 yozsh`, and update this note.
 - **Upstream sync:** concentrate review on configure.ac, Src/Makefile.in,
   Src/zsh.mdd, the startup and builtin hooks, and the two ZLE integration
   files. Keep assistant internals out of the general lexer and completion
