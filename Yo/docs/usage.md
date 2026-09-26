@@ -46,7 +46,7 @@ then defaults. Settings are read per request except the PTY allocation.
 | openrouter | qwen/qwen3.5-35b-a3b | https://openrouter.ai/api/v1 |
 | llama (alias local) | discover | http://127.0.0.1:9931/v1 |
 | compatible | discover | set YOZSH_COMPATIBLE_URL |
-| codex | gpt-5.6-luna | codex exec with ChatGPT login |
+| codex | gpt-6-luna | codex exec with ChatGPT login |
 
 For a backend B (uppercase, use LLAMA for local), set `YOZSH_B_MODEL`,
 `YOZSH_B_TIMEOUT`, `YOZSH_B_MAX_TOKENS` or `YOZSH_B_CONTEXT_WINDOW`.

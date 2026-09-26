@@ -27,7 +27,7 @@ static const struct backend {
     {"openrouter", "OPENROUTER", "qwen/qwen3.5-35b-a3b", "https://openrouter.ai/api/v1", CHAT},
     {"llama", "LLAMA", NULL, "http://127.0.0.1:9931/v1", CHAT},
     {"compatible", "COMPATIBLE", NULL, NULL, CHAT},
-    {"codex", "CODEX", "gpt-5.6-luna", NULL, CODEX},
+    {"codex", "CODEX", "gpt-6-luna", NULL, CODEX},
     {0}};
 
 volatile sig_atomic_t yo_interrupted;
