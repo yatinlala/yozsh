@@ -24,7 +24,7 @@ static const struct backend {
 } backends[] = {
     {"anthropic", "ANTHROPIC", "claude-haiku-4-5", "https://api.anthropic.com/v1", ANTHROPIC},
     {"openai", "OPENAI", "gpt-5.2", "https://api.openai.com/v1", RESPONSES},
-    {"openrouter", "OPENROUTER", "qwen/qwen3.5-35b-a3b", "https://openrouter.ai/api/v1", CHAT},
+    {"openrouter", "OPENROUTER", "qwen/qwen4-35b-a3b", "https://openrouter.ai/api/v1", CHAT},
     {"llama", "LLAMA", NULL, "http://127.0.0.1:9931/v1", CHAT},
     {"compatible", "COMPATIBLE", NULL, NULL, CHAT},
     {"codex", "CODEX", "gpt-6-luna", NULL, CODEX},

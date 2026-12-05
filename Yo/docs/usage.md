@@ -43,7 +43,7 @@ then defaults. Settings are read per request except the PTY allocation.
 | --- | --- | --- |
 | anthropic (default) | claude-haiku-4-5 | https://api.anthropic.com/v1 |
 | openai | gpt-5.2 | https://api.openai.com/v1 |
-| openrouter | qwen/qwen3.5-35b-a3b | https://openrouter.ai/api/v1 |
+| openrouter | qwen/qwen4-35b-a3b | https://openrouter.ai/api/v1 |
 | llama (alias local) | discover | http://127.0.0.1:9931/v1 |
 | compatible | discover | set YOZSH_COMPATIBLE_URL |
 | codex | gpt-6-luna | codex exec with ChatGPT login |
