@@ -1,12 +1,9 @@
 # yozsh
 
-A Zsh fork with a native `yo` assistant. Type a question at the prompt, or
-ask for a command. Suggestions go back into the **editable command line**,
-not into the executor. Normal Tab completion, vi/Emacs editing and key
-bindings remain in charge.
+A shameless port of Filip Pizlo's [yosh](https://github.com/pizlonator/yosh)
+for zsh.
 
-Prefer stock Zsh? [Yokit](#yokit-for-stock-zsh) provides editable command
-suggestions and chat without building the fork.
+yozsh is a fork of zsh w/ an LLM integration.
 
 ```console
 % yo what's the difference between > and >>?
@@ -14,12 +11,27 @@ suggestions and chat without building the fork.
 % yo -b local explain the last error
 % yo -b codex help me work through the build failure
 ```
+`yo` can read your scrollback, search the web, and check man pages. It answers
+your questions or places a command directly on your prompt for you to edit or run.
 
-A step marked **[awaiting result]** sends the edited command, status and
-recent output to the selected backend after you run it. Press Ctrl-C to
-cancel. The assistant can also request terminal scrollback, documentation
-and web search. Read the [privacy and configuration guide](Yo/docs/usage.md)
-before using it in a session with sensitive output.
+Use `-b` to pick a backend for one request, and `yo --config` to see your
+current settings. Set your defaults in `.zshrc`:
+
+```zsh
+YOZSH_BACKEND=openrouter   # or anthropic (default), openai, codex, local, compatible
+YOZSH_OPENROUTER_API_KEY_CMD='pass show api/openrouter'   # or set OPENROUTER_API_KEY
+YOZSH_OPENROUTER_MODEL=qwen/qwen4-35b-a3b   # optional
+```
+
+See the [full list of settings](Yo/docs/usage.md#configuration).
+
+Be aware that using yozsh might send sensitive data to a cloud LLM provider.
+Read [usage.md](Yo/docs/usage.md) for more.
+
+> [!NOTE]
+> Don't want to change your shell? [Yokit](#yokit-for-stock-zsh) brings
+> `yo` to stock zsh. yokit in the kitty terminal can read your scrollback,
+> producing a comparable experience with a stock shell.
 
 ## Build and try without installing
 
