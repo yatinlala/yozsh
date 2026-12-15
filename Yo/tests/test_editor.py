@@ -104,7 +104,8 @@ bindkey -e
         cont = json.loads(second[-1]['content'])
         self.assertIn('Ran: print RESULTEDIT; false', cont['request'])
         self.assertIn('Exit status: 1', cont['request'])
-        self.assertIn('RESULTEDIT', cont['terminal_output'])
+        # A whole line: the echoed command alone must not satisfy this.
+        self.assertIn('RESULTEDIT', cont['terminal_output'].splitlines())
 
     def test_wrapped_config_leaves_empty_prompt(self):
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 42, 0, 0))

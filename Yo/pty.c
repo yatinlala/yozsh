@@ -14,13 +14,20 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static struct {
-    _Atomic uint64_t seq, end;
+    _Atomic uint64_t seq, end, requested, synced;
     unsigned char data[];
 } *ring;
 static size_t capacity;
+static int relayed;
+/* Private barrier: prefix, 16 hex digits, BEL. ESC occurs only at the start. */
+#define SYNC_PREFIX "\033_yozsh-sync;"
+enum { SYNC_DIGITS = sizeof(SYNC_PREFIX) - 1, SYNC_LEN = SYNC_DIGITS + 17 };
+static unsigned char held[SYNC_LEN];
+static size_t nheld;
 static uint64_t cleared;
 static volatile sig_atomic_t resized, stopping;
 
@@ -90,14 +97,81 @@ static void capture(const unsigned char *buf, size_t len)
     atomic_fetch_add(&ring->seq, 1);
 }
 
+/* Remove barriers, even when split between reads. Anything else passes
+ * through unchanged; out needs room for len + SYNC_LEN bytes. */
+static size_t strip_sync(const unsigned char *in, size_t len, unsigned char *out, uint64_t *sync)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = in[i];
+        for (;;) {
+            int match = nheld < SYNC_DIGITS    ? c == (unsigned char)SYNC_PREFIX[nheld]
+                        : nheld < SYNC_LEN - 1 ? c && strchr("0123456789abcdef", c) != NULL
+                                               : c == 7;
+            if (match) {
+                held[nheld++] = c;
+                if (nheld == SYNC_LEN) {
+                    held[SYNC_LEN - 1] = 0;
+                    *sync = strtoull((char *)held + SYNC_DIGITS, NULL, 16);
+                    nheld = 0;
+                }
+                break;
+            }
+            if (!nheld) {
+                out[n++] = c;
+                break;
+            }
+            memcpy(out + n, held, nheld);
+            n += nheld;
+            nheld = 0;
+        }
+    }
+    return n;
+}
+
+/* A command can finish before the relay has read its output. Send a barrier
+ * down the same ordered stream and wait, briefly, for the relay to see it. */
+static void synchronize(void)
+{
+    if (!relayed)
+        return;
+    int fd = open("/dev/tty", O_WRONLY | O_NOCTTY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0)
+        return;
+    struct pollfd ready = {fd, POLLOUT, 0};
+    /* A background job must not stop itself under stty tostop. */
+    if (tcgetpgrp(fd) == getpgrp() && poll(&ready, 1, 250) == 1 && (ready.revents & POLLOUT)) {
+        char marker[SYNC_LEN + 1];
+        uint64_t id = atomic_fetch_add(&ring->requested, 1) + 1;
+        snprintf(marker, sizeof marker, SYNC_PREFIX "%016llx\a", (unsigned long long)id);
+        if (write(fd, marker, SYNC_LEN) == SYNC_LEN) {
+            struct timespec pause = {0, 100000}, now, start;
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            while (ring->synced < id) {
+                nanosleep(&pause, NULL);
+                clock_gettime(CLOCK_MONOTONIC, &now);
+                if ((now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000 >=
+                    250)
+                    break;
+            }
+        }
+    }
+    close(fd);
+}
+
 int yo_capturing(void) { return ring != NULL; }
-uint64_t yo_mark(void) { return ring ? ring->end : 0; }
+uint64_t yo_mark(void)
+{
+    synchronize();
+    return ring ? ring->end : 0;
+}
 void yo_clear(void) { cleared = yo_mark(); }
 
 char *yo_snapshot(uint64_t start, int lines, int chars)
 {
     if (!ring || lines <= 0 || chars <= 0)
         return strdup("");
+    synchronize();
     char *raw = malloc(capacity + 1);
     if (!raw)
         return NULL;
@@ -188,7 +262,7 @@ static void relay(int master, pid_t child, const struct termios *saved)
     struct termios raw = *saved;
     cfmakeraw(&raw);
     tcsetattr(0, TCSANOW, &raw);
-    unsigned char input[1024], output[16384];
+    unsigned char input[1024], output[16384], visible[sizeof output + SYNC_LEN];
     size_t pending = 0, offset = 0;
     int status = 0, exited = 0;
     resized = 1;
@@ -214,8 +288,13 @@ static void relay(int master, pid_t child, const struct termios *saved)
                 continue;
             if (n <= 0)
                 break;
-            capture(output, n);
-            if (send_all(1, output, n))
+            uint64_t sync = 0;
+            size_t len = strip_sync(output, n, visible, &sync);
+            capture(visible, len);
+            /* Ignore forged or stale identifiers. */
+            if (sync > ring->synced && sync <= ring->requested)
+                ring->synced = sync;
+            if (send_all(1, visible, len))
                 break;
         }
         if (fds[0].revents & (POLLHUP | POLLERR))
@@ -239,6 +318,7 @@ static void relay(int master, pid_t child, const struct termios *saved)
             pending -= n;
         }
     }
+    send_all(1, held, nheld);
     tcsetattr(0, TCSANOW, saved);
     close(master);
     if (!exited) {
@@ -290,6 +370,7 @@ void yo_pty_init(void)
                 if (dup2(slave, i) < 0)
                     _exit(1);
             close(slave);
+            relayed = 1;
             return;
         }
         munmap(ring, len);

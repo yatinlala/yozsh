@@ -39,7 +39,10 @@ real tty <--> relay parent <--> PTY master/slave <--> Zsh and foreground jobs
 * Only output enters the ring. Input is not separately logged; echoed input
   is output. An incremental state machine suppresses ANSI/OSC strings and
   alternate-screen redraws **in the capture copy only**. The real tty gets
-  unmodified bytes. A sequence counter protects snapshots against wrapping
+  unmodified bytes, except for our own barriers. A fast command can finish
+  before the relay reads its output, so marks and snapshots first send a
+  private barrier through the PTY and wait up to 250 ms for the relay to
+  acknowledge and remove it. A sequence counter protects snapshots against wrapping
   during a copy. Snapshots handle CR updates, backspaces, line and UTF-8
   boundaries. This is not a terminal emulator or a secret-redaction engine.
 * A model normally gets a request and working directory, **not** the last
