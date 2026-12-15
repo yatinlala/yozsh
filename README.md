@@ -33,84 +33,117 @@ Read [usage.md](Yo/docs/usage.md) for more.
 > `yo` to stock zsh. yokit in the kitty terminal can read your scrollback,
 > producing a comparable experience with a stock shell.
 
-## Build and try without installing
+## Build
 
-Initial target: Linux, a C11 compiler, GNU Make, Autoconf, normal Zsh build
-dependencies (including terminal headers), libcurl and cJSON development
-headers. For example, libcurl4-openssl-dev and libcjson-dev on Debian, curl
-and cjson on Arch. Yodl builds the upstream manuals. No Python is needed to
-run yozsh itself.
-
-From a clean checkout:
+yozsh runs on Linux. You need a C compiler, make, autoconf, the ncurses
+headers, libcurl and cJSON. On Arch the last two are `curl` and `cjson`. On
+Debian they are `libcurl4-openssl-dev` and `libcjson-dev`. You also need
+`yodl` to build the zsh manuals.
 
 ```sh
 Util/preconfig
 ./configure --prefix="$HOME/.local/yozsh" --program-prefix=yo
 make -j4
+```
+
+To build plain zsh without `yo`, add `--disable-yo` to the configure line.
+
+### Try it without installing
+
+```sh
 make MODDIR="$PWD/Yo/tests/Modules" install.modules
 ZDOTDIR="$PWD/Yo/demo" ./Src/zsh -di
 ```
 
-The last line starts an isolated shell using the matching build-tree
-modules, not the user's .zshrc. Try `yo --config` without any credentials.
-For real questions, set one of these **inside the demo shell**:
+This starts a shell that ignores your `.zshrc`. Try `yo --config` first. It
+works without an API key. To ask real questions, set up a backend inside that
+shell:
 
 ```zsh
-# Anthropic (default), or use an existing ANTHROPIC_API_KEY
+# Anthropic is the default. You can also export ANTHROPIC_API_KEY.
 YOZSH_ANTHROPIC_API_KEY_CMD='pass show api/anthropic'
 
-# Alternatively, a running llama.cpp server; /v1/models discovers one model
+# Or use a llama.cpp server that is already running.
 YOZSH_BACKEND=llama
 YOZSH_LLAMA_URL=http://127.0.0.1:9931/v1
 ```
 
-OpenAI, OpenRouter, the signed-in Codex CLI and generic Chat Completions
-servers are supported too. [All backends and settings](Yo/docs/usage.md).
+### Install
 
-For an installed build, with the prefix and program prefix above, run
-`make install` and use `$HOME/.local/yozsh/bin/yozsh`. The build-tree
-executable is still `Src/zsh`. Install the matching modules, **not just
-the binary**. Check your configure prefix before installing an existing
-checkout. No need to replace your system shell. Use `./configure --disable-yo`
-to build without the assistant and its dependencies.
+```sh
+make install
+~/.local/yozsh/bin/yozsh
+```
+
+This installs next to your system zsh and does not replace it. Always use
+`make install` instead of copying the binary, because the shell also needs the
+modules that were built with it.
+
+### Terminal integration
+
+Some terminals only turn on their shell integration if the shell is named
+`zsh`. Kitty is one of them. Make a link with that name:
+
+```sh
+ln -s yozsh ~/.local/yozsh/bin/zsh
+```
+
+Then point your terminal at the link. In `kitty.conf`:
+
+```
+shell $HOME/.local/yozsh/bin/zsh
+```
+
+### zsh-autosuggestions
+
+If you use zsh-autosuggestions, it will try to finish your questions as you
+type them. To stop that, add this to your `.zshrc` after your autosuggestion
+settings:
+
+```zsh
+source /path/to/yozsh/Yo/autosuggestions.zsh
+```
+
+This only affects lines that start with `yo`. Tab still works as usual.
 
 ## Yokit for stock Zsh
 
-[Yokit](contrib/yokit.zsh) is a standalone ZLE widget. It supports Anthropic
-(default), OpenRouter, Codex and a local llama-router. It needs `jq` and
-`timeout`, plus `curl` for HTTP backends or a signed-in `codex` CLI for Codex.
-Use `YOKIT_*` settings, not the fork's `YOZSH_*` parameters. For Anthropic,
-set `ANTHROPIC_API_KEY` or store the key in `pass` at `api/yokit-anthropic`.
+[Yokit](contrib/yokit.zsh) is a single file you source from your `.zshrc`. It
+works with Anthropic (the default), OpenRouter, Codex and a local llama.cpp
+router. You need `jq` and `timeout`, plus `curl` or a signed in `codex`
+depending on the backend.
 
-Unlike the fork, Yokit has no PTY relay, conversation memory or multi-step
-continuations. If Kitty remote control is available, Yokit includes recent
-terminal output in **every non-local request**. Set
-`YOKIT_SCROLLBACK_LENGTH=0` to disable that. It works without Kitty if you
-don't need terminal context.
+For Anthropic, set `ANTHROPIC_API_KEY` or save the key in `pass` as
+`api/yokit-anthropic`. The other settings start with `YOKIT_` and are listed
+at the top of the file.
 
-For a shared `.zshrc`, load Yokit only when the native builtin is absent.
-Otherwise the widget can intercept Enter before the fork does. Adjust the
-checkout path and place this after your keymap and autosuggestion settings:
+Yokit does not remember past questions and cannot walk you through several
+commands in a row. It can only read your scrollback in kitty, and you need
+`allow_remote_control yes` in `kitty.conf`. When that is on, recent output is
+sent with **every request** unless the backend is local. Set
+`YOKIT_SCROLLBACK_LENGTH=0` to turn it off.
+
+If you use both shells with the same `.zshrc`, only load Yokit when `yo` is
+not built in. Put this after your keymap and autosuggestion settings, and
+change the paths to match your checkout:
 
 ```zsh
 if (( $+builtins[yo] )); then
-  # Optional: silence zsh-autosuggestions for yo without changing Tab.
+  # Optional. Stops zsh-autosuggestions from suggesting text after yo.
   source ~/software/yozsh/Yo/autosuggestions.zsh
 else
   source ~/software/yozsh/contrib/yokit.zsh
-  # Yokit binds Enter and Ctrl-J in vi insert mode. For Emacs mode add:
+  # Yokit only sets up vi insert mode. For emacs mode, add:
   # bindkey -M emacs '^M' _yo_accept_line
   # bindkey -M emacs '^J' _yo_accept_line
 fi
 ```
 
-`whence -w yo` should report a function on stock Zsh and a builtin in the
-fork. Try `yo -b codex explain this error` to override the backend once.
+## More docs
 
-## Project guide
-
-- [User manual and runtime parameters](Yo/docs/usage.md) — also embedded for shell_docs
-- [Architecture and rationale](Yo/docs/architecture.md) — PTY, ZLE, model loop and source map
-- [Tests and backend development](Yo/docs/development.md)
-- [Roadmap and limitations](Yo/docs/TODO.md)
-- [Upstream Zsh README](README), [installation notes](INSTALL) and [licence](LICENCE)
+- [Using yozsh](Yo/docs/usage.md) covers every setting.
+- [How it works](Yo/docs/architecture.md) explains the design.
+- [Development](Yo/docs/development.md) covers tests and adding backends.
+- [Roadmap](Yo/docs/TODO.md) lists ideas and known gaps.
+- The original zsh [README](README), [install notes](INSTALL) and
+  [licence](LICENCE) are still here.

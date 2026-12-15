@@ -1,12 +1,10 @@
-# Development and testing
+# Development
 
-Use the [clean build instructions](../../README.md). A stock ZLE module can
-load into some builds without exposing the new widget behavior; always use
-the matching modules. Rerun the module staging step after rebuilding ZLE.
+Build the shell with the steps in the [README](../../README.md#build) first.
 
-## Offline checks
+## Tests
 
-Run from the checkout root after building:
+Run these from the top of the checkout:
 
 ```sh
 make MODDIR="$PWD/Yo/tests/Modules" install.modules
@@ -18,59 +16,74 @@ python3 -B Yo/tests/test_http.py -v
 make check
 ```
 
-The ring test covers fragmented control sequences, alternate screens, CR,
-UTF-8 truncation, reset and wrapping. The Zsh test checks how the plugin
-matches ignore patterns. The editor suite starts isolated Zsh processes
-under real PTYs and places a fake Codex CLI in a temporary PATH. It tests
-literal input, review before execution, vi/Emacs, file and custom Tab,
-continuations after editing, scrollback/reset, cancellation, resize and exit
-status. The HTTP suite starts loopback-only servers with synthetic credentials
-and controlled replies. It exercises the libcurl wire formats, tool replay,
-configuration, discovery, route pinning, aliases and compaction. Python's
-standard library is sufficient. No test needs a paid key or provider account.
+Run the first line again every time you rebuild. The tests need modules that
+match the shell, and old ones can load without any warning.
 
-Run upstream tests from a controlling terminal. In a headless Linux environment
-with util-linux script, use:
+| Test | What it checks |
+| --- | --- |
+| ring.c | Recording terminal output |
+| suggestions.zsh | The autosuggestions settings |
+| test_editor.py | The prompt, using a real terminal and a fake codex |
+| test_http.py | Each HTTP backend, using a fake local server |
+| make check | The normal zsh tests |
+
+None of them need an API key or cost money.
+
+`make check` needs a terminal. If you do not have one, for example in CI, use:
 
 ```sh
 script -qec 'stty rows 24 cols 80; make check' /dev/null
 ```
 
-A headless invocation without a controlling terminal can put prompt markers
-into captured stderr and fail unrelated history/alias tests. Zsh's own test
-harness removes Test/Modules when done, hence our separate staging directory.
-For a no-assistant check, use a separate clean tree with
-`Util/preconfig && ./configure --disable-yo && make` and confirm
-`Src/zsh -fc 'whence yo'` exits 1. Do not replace an existing installation to test.
+Also check that zsh still builds without `yo`. Do this in a separate checkout:
 
-## Extending the fork
+```sh
+Util/preconfig && ./configure --disable-yo && make
+Src/zsh -fc 'whence yo'    # should print nothing and return 1
+```
 
-- **Backend:** register a name, parameter prefix, model, endpoint and API
-  family in Yo/engine.c. Reuse an existing encoder/decoder if the protocol
-  matches. For a new CLI, implement inference in Yo/provider.c: consume
-  system + dialogue, return exactly one normalized name/args object, keep
-  CLI-specific configuration and authentication out of ZLE. Never accept
-  a model-provided executable. Supply an independent no-tools summary path.
-- **Tool:** add a schema and matching capability check in Yo/tools.c and
-  teach the common prompt when to request it. Validate argument types,
-  constrain resources and enforce disablement at dispatch as well as in
-  the advertised schema. Add tests for a fabricated disabled call.
-- **Runtime setting:** use the setting helpers in Yo/engine.c, check bounds
-  and document the default and scope in usage.md. That file becomes
-  Src/yo_manual.h at build time. Don't edit the generated header.
-- **Branches:** yozsh holds the fork: our commits on top of the stable tag
-  zsh-5.9.2. master only mirrors upstream's development branch; never
-  commit to it. Building on a release keeps familiar behavior, such as
-  EDITOR=nvim selecting vi mode, and avoids debugging unreleased ZLE
-  changes. Move only to a newer stable tag, e.g.
-  `git rebase --onto zsh-X.Y zsh-5.9.2 yozsh`, and update this note.
-- **Upstream sync:** concentrate review on configure.ac, Src/Makefile.in,
-  Src/zsh.mdd, the startup and builtin hooks, and the two ZLE integration
-  files. Keep assistant internals out of the general lexer and completion
-  engine. Run both build variants and the tests above after rebasing.
+The fake servers cannot tell you whether a real provider works. Before a
+release, try a question, a suggestion, a man page lookup, a web search and a
+cancelled request with a real account. Do it in a terminal with nothing private
+in it.
 
-Live-provider testing is separate. Use disposable, non-sensitive terminal
-content, check provider billing, then exercise chat, suggestions, a manual
-lookup, a search with citations and a cancelled request. A mock transport
-test does not establish model access, pricing, reasoning support, CLI flag
-compatibility or web-tool availability on a particular account.
+## Adding things
+
+**A backend.** Add it to the list in `Yo/engine.c`. If it uses the same API as
+an existing backend, that may be all you need. If not, add the request format
+to `Yo/provider.c`. It also has to be able to summarize a conversation without
+using tools.
+
+**A tool.** Add it to `Yo/tools.c` and tell the AI about it in the prompt in
+`Yo/engine.c`. Check what the AI sends you. Check that the tool is turned on
+when it is called, and not only when it is offered. Add a test that calls it
+while it is turned off.
+
+**A setting.** Read it with the helpers in `Yo/engine.c`, give it sensible
+limits and add it to `usage.md`. That file is built into the shell so the AI
+can read it.
+
+## Branches
+
+`yozsh` is the main branch. It is our commits on top of the zsh 5.9.2 release.
+`master` is a copy of the zsh development branch, so do not commit to it.
+
+We build on releases because the development branch changes how the shell
+behaves. For example, it no longer turns on vi mode when `EDITOR` is nvim.
+
+To move to a newer release:
+
+```sh
+git rebase --onto zsh-X.Y zsh-5.9.2 yozsh
+```
+
+Then run all the tests and update the version on this page. Most of our code is
+in `Yo/`. These are the zsh files we change, so look there for conflicts:
+
+- `configure.ac`
+- `Src/Makefile.in`
+- `Src/zsh.mdd`
+- `Src/init.c`
+- `Src/builtin.c`
+- `Src/Zle/zle_main.c`
+- `Src/Zle/zle_misc.c`

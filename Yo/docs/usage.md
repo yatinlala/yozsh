@@ -1,146 +1,186 @@
 # Using yozsh
 
-At the primary prompt, type `yo`, a space, and a **literal** request. Enter
-submits it without interpreting quotes, globbing, `!`, pipes or substitutions.
-Tab, history navigation, vi and Emacs editing use your usual ZLE bindings.
-A command comes back in the editor, with a short explanation below it. Check
-and edit it before pressing Enter to run it. Chat answers print in italic cyan;
-the question goes into ordinary Zsh history. Errors leave your input editable.
+Type `yo`, a space, and what you want. You do not need quotes. Characters like
+`'`, `*`, `!` and `|` are sent as you typed them.
+
+If the answer is a command, it appears on your prompt with a short explanation
+below it. Nothing runs until you press Enter, so you can edit it first. If the
+answer is text, it prints above a new prompt. If something goes wrong, your
+question stays on the prompt so you can try again.
 
 ```zsh
 yo what's the difference between > and >>?
 yo -b local find large files here
-yo --backend=anthropic explain my last build error
-yo -b openrouter -m vendor/model -- -what does this option mean?
-yo --help
-yo --backends
-yo -b llama --config
-yo --reset
+yo -b openrouter -m vendor/model find large files here
+yo -- -what does this option mean?
 ```
 
-Options before the request: `-b NAME`, `--backend NAME`, `--backend=NAME`,
-`-m MODEL`, `--model MODEL`, `--model=MODEL`. Use `--` before a request
-starting with a dash. Overrides apply to this request and its continuations.
-`--config` prints operational settings, never retrieves credentials and does
-not contact the provider. Informational commands print above a fresh, empty
-prompt. `--reset` forgets the AI conversation and sets a new
-scrollback boundary, not a secure memory wipe or a Zsh history deletion.
+| Option | What it does |
+| --- | --- |
+| `-b NAME`, `--backend NAME` | Use another backend for this request |
+| `-m MODEL`, `--model MODEL` | Use another model for this request |
+| `--` | Treat the rest as the question, even if it starts with a dash |
+| `--config` | Show your current settings |
+| `--backends` | List the backends |
+| `--reset` | Forget the conversation and hide earlier output from the AI |
+| `--help` | Show help |
 
-Outside ZLE, `yo` is a real builtin. Normal shell parsing applies: quote the
-request. Success prints one JSON object (kind, text, explanation); failure
-uses stderr and nonzero status. No editor continuations or scrollback in this
-mode. At PS1 use `builtin yo 'question' | jq .` to explicitly use script mode.
-Never eval a generated answer.
+`yo --config` never reads your API key or contacts a provider.
+
+## Several steps
+
+Some tasks need more than one command. A suggestion marked
+**[awaiting result]** is one step of a longer task. After you run it, yozsh
+sends the command, its exit status and its output to the AI, which then
+suggests the next step. You still press Enter for every command.
+
+To stop, press Ctrl-C, clear the suggestion, or ask something new.
 
 ## Configuration
 
-Set ordinary Zsh parameters in .zshrc; no export or special config parser
-needed. Scalar settings also work as inherited environment variables.
-Precedence is request flags, backend-specific settings, shared settings,
-then defaults. Settings are read per request except the PTY allocation.
+Set these in your `.zshrc`. You do not need to export them, and changes apply
+to the next request.
 
-| YOZSH_BACKEND | Default model | API base / transport |
+```zsh
+YOZSH_BACKEND=openrouter
+YOZSH_OPENROUTER_API_KEY_CMD='pass show api/openrouter'
+YOZSH_OPENROUTER_MODEL=qwen/qwen4-35b-a3b
+```
+
+| YOZSH_BACKEND | Default model | Where requests go |
 | --- | --- | --- |
 | anthropic (default) | claude-haiku-4-5 | https://api.anthropic.com/v1 |
 | openai | gpt-5.2 | https://api.openai.com/v1 |
 | openrouter | qwen/qwen4-35b-a3b | https://openrouter.ai/api/v1 |
-| llama (alias local) | discover | http://127.0.0.1:9931/v1 |
-| compatible | discover | set YOZSH_COMPATIBLE_URL |
-| codex | gpt-6-luna | codex exec with ChatGPT login |
+| llama (or local) | asks the server | http://127.0.0.1:9931/v1 |
+| compatible | asks the server | set YOZSH_COMPATIBLE_URL |
+| codex | gpt-6-luna | the codex command, using your ChatGPT login |
 
-For a backend B (uppercase, use LLAMA for local), set `YOZSH_B_MODEL`,
-`YOZSH_B_TIMEOUT`, `YOZSH_B_MAX_TOKENS` or `YOZSH_B_CONTEXT_WINDOW`.
-`YOZSH_B_URL` is an HTTP(S) API **base**, including any version prefix.
-The client appends /messages (Anthropic), /responses (OpenAI) or
-/chat/completions (OpenRouter, llama and compatible). Trust the endpoint:
-it receives your key and request. Use HTTPS outside loopback.
-Without a configured model, llama and compatible query /models. One model
-is chosen automatically; otherwise specify one of the listed IDs. The
-server must support tool calls. No model is downloaded or started by Zsh.
-For existing Yokit setups, a local model file path is resolved to its
-matching router alias under `${LLMS:-$HOME/.local/share/llms}/router`
-(`NAME.gguf` or `NAME/model.gguf`, symlinks supported). Prefer served IDs.
-YOZSH_SYSTEM_PROMPT appends a custom instruction to the default guidance;
-YOZSH_B_SYSTEM_PROMPT takes precedence for one backend. Neither changes
-the dispatcher's tool permissions.
+### API keys
 
-HTTP authentication uses `B_API_KEY` first, otherwise the first line of
-stdout from the trusted Zsh command in `YOZSH_B_API_KEY_CMD`. Keys are
-optional for llama and compatible. Keep secrets out of shell history.
-The command runs on demand in a child with stdin disconnected. Do not
-populate command settings from untrusted directories or model output.
+Each backend looks for its usual variable first, such as `ANTHROPIC_API_KEY`
+or `OPENROUTER_API_KEY`. If that is not set, it runs the command in
+`YOZSH_ANTHROPIC_API_KEY_CMD` or `YOZSH_OPENROUTER_API_KEY_CMD` and uses the
+first line it prints. The llama and compatible backends work without a key.
 
-```zsh
-YOZSH_BACKEND=anthropic
-YOZSH_ANTHROPIC_API_KEY_CMD='pass show api/yokit-anthropic'
-YOZSH_OPENROUTER_API_KEY_CMD='pass show api/yokit-openrouter'
-YOZSH_OPENROUTER_PROVIDER=deepinfra   # default auto; named route pins, no fallback
-YOZSH_LLAMA_URL=http://127.0.0.1:8081/v1
-YOZSH_LLAMA_MODEL=gemma-12b-qat
-```
+### Settings for one backend
 
-Codex uses an installed, signed-in CLI, not an OpenAI API key. Run
-`codex login` separately. YOZSH_CODEX_REASONING defaults to low,
-YOZSH_CODEX_SERVICE_TIER to default (fast is opt-in), and
-YOZSH_CODEX_LAUNCHER to codex or xdg-launch when the corresponding
-`codex='xdg-launch codex'` alias is detected. The CLI controls output length;
-HTTP token limits do not constrain it. The model, feature flags and service
-tier must be supported by your installation/account.
+Put the backend name after `YOZSH_` to change a setting for that backend only.
+Use `LLAMA` for local.
 
-## Context and tools
+| Setting | Meaning |
+| --- | --- |
+| YOZSH_LLAMA_MODEL | The model to use |
+| YOZSH_LLAMA_URL | The server address, including `/v1` if it needs it |
+| YOZSH_LLAMA_TIMEOUT | Seconds to wait |
+| YOZSH_LLAMA_MAX_TOKENS | Longest reply to allow |
+| YOZSH_LLAMA_CONTEXT_WINDOW | How much text the model can handle |
+| YOZSH_LLAMA_SYSTEM_PROMPT | Extra instructions for the AI |
 
-The assistant can ask for recent terminal output, its own manual, installed
-documentation or web results. Terminal text is not attached unconditionally.
-A suggestion marked **[awaiting result]** is different: after you run it,
-the next prompt automatically submits the edited command, exit status and
-recent terminal output for the next step. Each new command still needs Enter.
-Ctrl-C, clearing the suggestion, or a new yo request cancels the sequence.
+`YOZSH_SYSTEM_PROMPT` adds extra instructions for every backend that does not
+have its own.
 
-```zsh
-YOZSH_DISABLE_TOOLS=(scrollback web_search)  # example, default empty
-```
+Your key and question go to whatever address you set. Use HTTPS unless the
+server is on your own machine.
 
-A comma- or space-separated scalar works too. Available names:
+### Local models
 
-* scrollback: disable model access to the ring and automatic continuations.
-* shell_docs: disable this embedded guide.
-* lookup_help: disable manual pages and the fallback. To disable just the
-  latter, use help_fallback. It requires a package-owned /usr/bin program,
-  a supported package manager and Bubblewrap; there is no unsandboxed retry.
-* web_search: disable native web search/fetch and external search. Anthropic,
-  OpenAI and Codex use provider tools. Others can use the optional ddgs CLI.
-  Search sends queries outside the machine, even with local inference.
+yozsh talks to a server that is already running. It does not download or start
+models. If the server has one model, yozsh uses it. If it has several, set
+`YOZSH_LLAMA_MODEL` to one of the names it lists. The model must support tool
+calls.
 
-Treat terminal output as potentially sensitive. Output can include tokens,
-prompts and background jobs. Local and remote models can request scrollback.
-Switching providers clears replay history, **not** the terminal ring. Reset
-before switching to a less trusted provider, or disable scrollback. A model's
-answer may repeat context in subsequent turns. No context filter guarantees
-redaction. Ordinary shell history and provider retention are separate.
+You can also set the model to the path of a GGUF file if you keep a router
+folder at `~/.local/share/llms/router`. Set `LLMS` if your llms folder is
+somewhere else.
 
-## Runtime tuning
+### OpenRouter
 
-All names below have a YOZSH_ prefix. Defaults are not hard-coded limits.
+`YOZSH_OPENROUTER_PROVIDER` is `auto` by default. Set it to a provider such as
+`deepinfra` to use only that one.
 
-| Suffix | Default | Meaning |
+### Codex
+
+Install the codex command and run `codex login` first. An OpenAI API key is not
+used. Codex decides how long its replies are, so `YOZSH_MAX_TOKENS` has no
+effect here.
+
+| Setting | Default | Meaning |
 | --- | --- | --- |
-| TIMEOUT | 30 (llama 45) | seconds per transport call or key command |
-| MAX_TOKENS | 256 (OpenAI 2048) | HTTP output budget per inference |
-| HISTORY_LIMIT | 10 | exchanges kept in shell memory; 0 disables replay |
-| CONTEXT_WINDOW | 200000 Anthropic, 128000 OpenAI/Codex, 8192 others | estimated model capacity; set to your actual model |
-| COMPACTION_THRESHOLD_PCT | 50 | summarize when estimated request exceeds this percentage; 0 disables |
-| COMPACTION_OLD_PCT | 75 | approximate share of old history to summarize, in whole exchanges |
-| SUMMARY_MAX_TOKENS | 2048 | separate HTTP summarization output budget |
-| MAX_TOOL_ROUNDS | 6 | additional local tool round trips per request |
-| MAX_DOC_LOOKUPS | 2 | installed documentation calls per request |
-| MAX_SEARCH_RESULTS | 5 | results requested from ddgs |
-| SCROLLBACK_LINES | 1000 | maximum lines per terminal request |
-| CONTEXT_CHARS | 12000 | cap per terminal excerpt, in characters |
-| CONTINUATION_LINES | 200 | continuation line cap, also limited by SCROLLBACK_LINES |
-| MULTISTEP | 1 | set 0 to disable automatic follow-ups |
-| SCROLLBACK_BYTES | 1048576 | shared ring size, 0 disables PTY, maximum 256 MiB |
+| YOZSH_CODEX_REASONING | low | How much the model thinks before answering |
+| YOZSH_CODEX_SERVICE_TIER | default | Set to fast for quicker replies if your account has it |
+| YOZSH_CODEX_LAUNCHER | codex | Can be xdg-launch, which is picked for you if you have that alias |
 
-**Startup exception:** export YOZSH_SCROLLBACK_BYTES in the parent process
-before launching yozsh. Terminal setup precedes .zshrc so job control and
-startup scripts see the same terminal. Zero lines or characters also disable
-terminal requests and continuations, without removing the running relay.
+## What the AI can see
+
+Every request includes your question, the current folder and your recent `yo`
+conversation. The AI can also ask for more:
+
+| Tool | What it gives the AI |
+| --- | --- |
+| scrollback | Recent output from your terminal |
+| shell_docs | This page |
+| lookup_help | Man pages, or `--help` if there is no man page |
+| web_search | Search results from the web |
+
+Turn off any you do not want:
+
+```zsh
+YOZSH_DISABLE_TOOLS=(scrollback web_search)
+```
+
+Turning off scrollback also turns off tasks with several steps.
+
+**Your terminal output can contain passwords, tokens and other private data.**
+yozsh does not remove them. Keep this in mind with cloud backends. If you
+switch to a provider you trust less, run `yo --reset` first. Switching clears
+the conversation, but the new provider can still ask for your scrollback.
+
+Web searches leave your machine even when the model is local. Anthropic,
+OpenAI and Codex use their own search. The other backends use the `ddgs`
+command if you have it installed.
+
+To read `--help`, yozsh has to run the program. It only does this for programs
+in `/usr/bin` that came from your package manager, and it runs them in
+Bubblewrap with no network and no access to your home folder. If Bubblewrap is
+missing, it skips this step. Add `help_fallback` to `YOZSH_DISABLE_TOOLS` to
+turn off only this part.
+
+## Other settings
+
+All of these start with `YOZSH_`.
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| TIMEOUT | 30, or 45 for llama | Seconds to wait for each request or key command |
+| MAX_TOKENS | 256, or 2048 for OpenAI | Longest reply to allow |
+| HISTORY_LIMIT | 10 | Past questions to remember. 0 turns memory off |
+| CONTEXT_WINDOW | 200000 for Anthropic, 128000 for OpenAI and Codex, 8192 for others | How much text the model can handle, in tokens |
+| COMPACTION_THRESHOLD_PCT | 50 | Summarize old conversation when it fills this much of the window. 0 turns this off |
+| COMPACTION_OLD_PCT | 75 | How much of the old conversation to summarize |
+| SUMMARY_MAX_TOKENS | 2048 | Longest summary to allow |
+| MAX_TOOL_ROUNDS | 6 | Times the AI can ask for more information per request |
+| MAX_DOC_LOOKUPS | 2 | Man page lookups per request |
+| MAX_SEARCH_RESULTS | 5 | Results to ask ddgs for |
+| SCROLLBACK_LINES | 1000 | Most lines of output to send |
+| CONTEXT_CHARS | 12000 | Most characters of output to send |
+| CONTINUATION_LINES | 200 | Most lines to send after each step of a longer task |
+| MULTISTEP | 1 | Set to 0 to turn off tasks with several steps |
+| SCROLLBACK_BYTES | 1048576 | Memory used to remember output, up to 256 MiB. 0 turns it off |
+
+`YOZSH_SCROLLBACK_BYTES` is the only one that does not work from `.zshrc`.
+yozsh needs it before it reads that file, so export it before starting the
+shell.
+
+## Scripts
+
+In a script `yo` is a normal command, so quote your question. It prints one
+line of JSON with `kind`, `text` and `explanation`. If it fails, it prints an
+error and returns a nonzero status. It cannot see your scrollback there.
+
+```zsh
+builtin yo 'list large files' | jq -r .text
+```
+
+Use `builtin yo` like this to get JSON at the prompt too. Do not run the answer
+without reading it.
