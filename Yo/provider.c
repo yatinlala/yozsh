@@ -203,7 +203,8 @@ static Json *build_body(struct config *c, const char *system, Json *messages, in
         }
     } else {
         num(body, "max_tokens", tokens);
-        num(body, "temperature", 0);
+        if (c->api != ANTHROPIC) /* Newer Claude models reject it. */
+            num(body, "temperature", 0);
         if (c->api == ANTHROPIC) {
             str(body, "system", system);
             put(body, "thinking", cJSON_Parse("{\"type\":\"disabled\"}"));

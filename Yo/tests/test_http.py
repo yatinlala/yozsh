@@ -79,7 +79,11 @@ class HTTP(unittest.TestCase):
         self.assertEqual(self.requests[0][0],'/v1/messages')
         self.assertEqual(self.requests[0][1]['x-api-key'],'dummy')
         self.assertEqual(self.requests[2][1]['x-api-key'],'other')
-        self.assertEqual(self.requests[0][2]['model'],'demo')
+        body = self.requests[0][2]
+        self.assertEqual(body['model'],'demo')
+        self.assertNotIn('temperature',body)
+        self.assertEqual(body['thinking'],dict(type='disabled'))
+        self.assertEqual(body['max_tokens'],512)
         self.assertIn('web_search',[t['name'] for t in self.requests[0][2]['tools']])
         self.assertIn('YOZSH_',self.requests[1][2]['messages'][-1]['content'][0]['content'])
 

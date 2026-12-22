@@ -22,7 +22,7 @@ static const struct backend {
     const char *name, *prefix, *model, *url;
     enum api api;
 } backends[] = {
-    {"anthropic", "ANTHROPIC", "claude-haiku-4-5", "https://api.anthropic.com/v1", ANTHROPIC},
+    {"anthropic", "ANTHROPIC", "claude-haiku-5-5", "https://api.anthropic.com/v1", ANTHROPIC},
     {"openai", "OPENAI", "gpt-5.2", "https://api.openai.com/v1", RESPONSES},
     {"openrouter", "OPENROUTER", "qwen/qwen4-35b-a3b", "https://openrouter.ai/api/v1", CHAT},
     {"llama", "LLAMA", NULL, "http://127.0.0.1:9931/v1", CHAT},
@@ -85,9 +85,9 @@ static void configure(struct config *c, const char *name, const char *model)
     c->timeout =
         number(c, key, number(c, "YOZSH_TIMEOUT", eq(name, "llama") ? 45 : 30, 1, 3600), 1, 3600);
     snprintf(key, sizeof(key), "YOZSH_%s_MAX_TOKENS", b->prefix);
+    int tokens = c->api == RESPONSES ? 2048 : c->api == ANTHROPIC ? 512 : 256;
     c->tokens =
-        number(c, key, number(c, "YOZSH_MAX_TOKENS", c->api == RESPONSES ? 2048 : 256, 1, 1000000),
-               1, 1000000);
+        number(c, key, number(c, "YOZSH_MAX_TOKENS", tokens, 1, 1000000), 1, 1000000);
     c->history = number(c, "YOZSH_HISTORY_LIMIT", 10, 0, 10000);
     snprintf(key, sizeof(key), "YOZSH_%s_CONTEXT_WINDOW", b->prefix);
     int window = c->api == ANTHROPIC ? 200000 : c->api == CHAT ? 8192 : 128000;

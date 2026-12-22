@@ -49,7 +49,7 @@ YOZSH_OPENROUTER_MODEL=qwen/qwen4-35b-a3b
 
 | YOZSH_BACKEND | Default model | Where requests go |
 | --- | --- | --- |
-| anthropic (default) | claude-haiku-4-5 | https://api.anthropic.com/v1 |
+| anthropic (default) | claude-haiku-5-5 | https://api.anthropic.com/v1 |
 | openai | gpt-5.2 | https://api.openai.com/v1 |
 | openrouter | qwen/qwen4-35b-a3b | https://openrouter.ai/api/v1 |
 | llama (or local) | asks the server | http://127.0.0.1:9931/v1 |
@@ -153,7 +153,7 @@ All of these start with `YOZSH_`.
 | Name | Default | Meaning |
 | --- | --- | --- |
 | TIMEOUT | 30, or 45 for llama | Seconds to wait for each request or key command |
-| MAX_TOKENS | 256, or 2048 for OpenAI | Longest reply to allow |
+| MAX_TOKENS | 256, 512 for Anthropic or 2048 for OpenAI | Longest reply to allow |
 | HISTORY_LIMIT | 10 | Past questions to remember. 0 turns memory off |
 | CONTEXT_WINDOW | 200000 for Anthropic, 128000 for OpenAI and Codex, 8192 for others | How much text the model can handle, in tokens |
 | COMPACTION_THRESHOLD_PCT | 50 | Summarize old conversation when it fills this much of the window. 0 turns this off |
