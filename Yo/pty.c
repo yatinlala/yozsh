@@ -13,6 +13,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -130,7 +131,7 @@ static size_t strip_sync(const unsigned char *in, size_t len, unsigned char *out
 }
 
 /* A command can finish before the relay has read its output. Send a barrier
- * down the same ordered stream and wait, briefly, for the relay to see it. */
+ * down the same ordered stream and wait, briefly, for the relay to read it. */
 static void synchronize(void)
 {
     if (!relayed)
@@ -242,6 +243,16 @@ static int send_all(int fd, const unsigned char *buf, size_t n)
     return 0;
 }
 
+static int watch(pid_t child)
+{
+#ifdef SYS_pidfd_open
+    return syscall(SYS_pidfd_open, child, 0);
+#else
+    (void)child;
+    return -1;
+#endif
+}
+
 static void relay(int master, pid_t child, const struct termios *saved)
 {
     struct sigaction sa = {.sa_handler = notify};
@@ -265,23 +276,53 @@ static void relay(int master, pid_t child, const struct termios *saved)
     unsigned char input[1024], output[16384], visible[sizeof output + SYNC_LEN];
     size_t pending = 0, offset = 0;
     int status = 0, exited = 0;
+    /* The kernel makes this readable when zsh exits, so the relay can sleep
+     * until something happens. Without it, check every 250 ms. */
+    int shell = watch(child);
+    struct timespec now = {0, 0}, tick = {0, 250000000};
+    /* Hold these signals until ppoll, so one that arrives just before it
+     * still wakes it. Elsewhere they are not held, so they can still
+     * interrupt a write to the terminal that is stuck. */
+    sigset_t wake, normal;
+    sigemptyset(&wake);
+    sigaddset(&wake, SIGWINCH);
+    sigaddset(&wake, SIGHUP);
+    sigaddset(&wake, SIGTERM);
     resized = 1;
-    while (!stopping) {
+    for (;;) {
+        sigprocmask(SIG_BLOCK, &wake, &normal);
+        if (stopping) {
+            sigprocmask(SIG_SETMASK, &normal, NULL);
+            break;
+        }
         if (resized) {
             struct winsize size;
             resized = 0;
             if (!ioctl(0, TIOCGWINSZ, &size))
                 ioctl(master, TIOCSWINSZ, &size);
         }
-        if (!exited)
+        if (!exited && shell < 0)
             exited = waitpid(child, &status, WNOHANG) == child;
         struct pollfd fds[] = {{0, pending ? 0 : POLLIN, 0},
-                               {master, POLLIN | (pending ? POLLOUT : 0), 0}};
-        int rc = poll(fds, 2, exited ? 0 : 250);
-        if (rc < 0 && errno == EINTR)
+                               {master, POLLIN | (pending ? POLLOUT : 0), 0},
+                               {exited ? -1 : shell, POLLIN, 0}};
+        int rc = ppoll(fds, 3, exited ? &now : shell < 0 ? &tick : NULL, &normal);
+        int err = errno;
+        sigprocmask(SIG_SETMASK, &normal, NULL);
+        if (rc < 0 && err == EINTR)
             continue;
         if (rc < 0 || (exited && !(fds[1].revents & POLLIN)))
             break;
+        /* Output zsh wrote just before it exited may not have shown up in
+         * this round. The next round drains it without waiting. */
+        if (fds[2].revents & POLLIN) {
+            exited = waitpid(child, &status, WNOHANG) == child;
+            if (!exited) {
+                close(shell);
+                shell = -1;
+            }
+            continue;
+        }
         if (fds[1].revents & (POLLIN | POLLHUP | POLLERR)) {
             ssize_t n = read(master, output, sizeof output);
             if (n < 0 && (errno == EINTR || errno == EAGAIN))
@@ -318,6 +359,8 @@ static void relay(int master, pid_t child, const struct termios *saved)
             pending -= n;
         }
     }
+    if (shell >= 0)
+        close(shell);
     send_all(1, held, nheld);
     tcsetattr(0, TCSANOW, saved);
     close(master);
