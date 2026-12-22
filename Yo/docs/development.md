@@ -16,8 +16,8 @@ python3 -B Yo/tests/test_http.py -v
 make check
 ```
 
-Run the first line again every time you rebuild. The tests need modules that
-match the shell, and old ones can load without any warning.
+Run the first line again after every rebuild. The tests need modules that
+match the shell, and stale modules load without any warning.
 
 | Test | What it checks |
 | --- | --- |
@@ -29,47 +29,46 @@ match the shell, and old ones can load without any warning.
 
 None of them need an API key or cost money.
 
-`make check` needs a terminal. If you do not have one, for example in CI, use:
+`make check` needs a terminal. Without one, for example in CI, use:
 
 ```sh
 script -qec 'stty rows 24 cols 80; make check' /dev/null
 ```
 
-Also check that zsh still builds without `yo`. Do this in a separate checkout:
+Also check, in a separate checkout, that zsh still builds without `yo`:
 
 ```sh
 Util/preconfig && ./configure --disable-yo && make
 Src/zsh -fc 'whence yo'    # should print nothing and return 1
 ```
 
-The fake servers cannot tell you whether a real provider works. Before a
-release, try a question, a suggestion, a man page lookup, a web search and a
-cancelled request with a real account. Do it in a terminal with nothing private
-in it.
+The fake servers cannot show whether a real provider works. Before a release,
+try a question, a suggestion, a man page lookup, a web search and a cancelled
+request with a real account, in a terminal with nothing private in it.
 
-## Adding things
+## Adding features
 
 **A backend.** Add it to the list in `Yo/engine.c`. If it uses the same API as
-an existing backend, that may be all you need. If not, add the request format
-to `Yo/provider.c`. It also has to be able to summarize a conversation without
-using tools.
+an existing backend, that may be enough. Otherwise, add the request format to
+`Yo/provider.c`. The backend must also be able to summarize a conversation
+without tools.
 
-**A tool.** Add it to `Yo/tools.c` and tell the AI about it in the prompt in
-`Yo/engine.c`. Check what the AI sends you. Check that the tool is turned on
-when it is called, and not only when it is offered. Add a test that calls it
-while it is turned off.
+**A tool.** Add it to `Yo/tools.c` and describe it in the system prompt in
+`Yo/engine.c`. Validate the arguments the model sends. Check that the tool is
+enabled when it is called, not only when it is offered, and add a test that
+calls it while it is disabled.
 
 **A setting.** Read it with the helpers in `Yo/engine.c`, give it sensible
-limits and add it to `usage.md`. That file is built into the shell so the AI
-can read it.
+limits and document it in `usage.md`. That file is compiled into the shell, and
+the model reads it through the `shell_docs` tool.
 
 ## Branches
 
-`yozsh` is the main branch. It is our commits on top of the zsh 5.9.2 release.
-`master` is a copy of the zsh development branch, so do not commit to it.
+`yozsh` is the main branch. It holds our commits on top of the zsh 5.9.2
+release. `master` mirrors the zsh development branch, so do not commit to it.
 
-We build on releases because the development branch changes how the shell
-behaves. For example, it no longer turns on vi mode when `EDITOR` is nvim.
+We build on releases because the development branch changes the shell's
+behavior. For example, it no longer enables vi mode when `EDITOR` is nvim.
 
 To move to a newer release:
 
@@ -77,8 +76,8 @@ To move to a newer release:
 git rebase --onto zsh-X.Y zsh-5.9.2 yozsh
 ```
 
-Then run all the tests and update the version on this page. Most of our code is
-in `Yo/`. These are the zsh files we change, so look there for conflicts:
+Then run all the tests and update the version on this page. These are the zsh
+files we change, so conflicts appear there:
 
 - `configure.ac`
 - `Src/Makefile.in`

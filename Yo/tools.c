@@ -87,7 +87,8 @@ static double now(void)
 }
 
 /* One child process group per invocation. Only the trusted credential
- * parameter goes through a shell; model arguments are always argv elements. */
+ * parameter is passed through a shell.
+ * Model arguments are always argv elements. */
 char *run_program(char *const argv[], const char *input, int timeout, size_t limit,
                   const char *keycmd)
 {
